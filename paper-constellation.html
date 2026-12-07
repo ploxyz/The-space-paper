@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; connect-src https://api.openalex.org; style-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Paper Constellation · 논문 별자리 탐색기</title>
+<style>
+/* ===== 디자인 토큰: 추후 UI 수정 시 이 부분만 바꾸면 전체 반영 ===== */
+:root{
+  --bg:#081221;
+  --panel:#0E1C32;
+  --panel-2:#13243F;
+  --line:rgba(140,170,210,.18);
+  --line-strong:rgba(140,170,210,.35);
+  --text:#E6EEF8;
+  --sub:#A6B8CF;
+  --muted:#6F86A3;
+  --accent:#5B9BFF;
+  --danger:#FF8A8A;
+  --c-seed:#F2C46D;
+  --c-ref:#4FC3A1;
+  --c-cite:#9B8CFF;
+  --radius:10px;
+  --font:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Segoe UI",sans-serif;
+  --aside-w:360px;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:var(--font);font-size:14px;overflow:hidden}
+button,input{font-family:inherit;font-size:13px;color:inherit}
+button{background:var(--panel-2);border:1px solid var(--line-strong);border-radius:8px;padding:7px 12px;cursor:pointer;transition:background .15s,border-color .15s}
+button:hover:not(:disabled){border-color:var(--accent)}
+button:disabled{opacity:.45;cursor:default}
+button.primary{background:var(--accent);border-color:var(--accent);color:#06101F;font-weight:600}
+input[type=text],input[type=password],input[type=search]{background:#0A1628;border:1px solid var(--line-strong);border-radius:8px;padding:8px 10px;outline:none;width:100%}
+input:focus{border-color:var(--accent)}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+
+#app{position:fixed;inset:0;display:grid;grid-template-rows:60px minmax(0,1fr)}
+header{display:flex;align-items:center;gap:16px;padding:0 18px;border-bottom:1px solid var(--line);background:var(--panel)}
+.brand{display:flex;flex-direction:column;line-height:1.15;white-space:nowrap}
+.brand b{font-size:15px;letter-spacing:.3px}
+.brand span{font-size:11px;color:var(--muted)}
+.searchbar{flex:1;display:flex;gap:8px;max-width:720px}
+.hdr-right{margin-left:auto;display:flex;gap:8px;align-items:center}
+
+main{position:relative;display:grid;grid-template-columns:minmax(0,1fr) var(--aside-w);min-height:0}
+#stage{position:relative;min-width:0;min-height:0;overflow:hidden}
+#graph{position:absolute;inset:0}
+.overlay{position:absolute;z-index:5;background:rgba(14,28,50,.86);border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px;backdrop-filter:blur(6px)}
+#ctrl{top:12px;left:12px;display:flex;flex-direction:column;gap:10px;width:250px}
+.seg{display:flex;border:1px solid var(--line-strong);border-radius:8px;overflow:hidden}
+.seg button{flex:1;border:0;border-radius:0;background:transparent;padding:7px 6px}
+.seg button.on{background:var(--accent);color:#06101F;font-weight:600}
+.row{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--sub)}
+.row input[type=range]{flex:1;accent-color:var(--accent)}
+.lbl{font-size:11px;color:var(--muted);margin-bottom:-4px}
+#crumbs{top:12px;left:278px;right:12px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px;min-height:38px}
+#crumbs:empty{display:none}
+#crumbs button{padding:3px 8px;font-size:12px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#crumbs .sep{color:var(--muted)}
+#legend{bottom:12px;left:12px;display:flex;gap:14px;font-size:12px;color:var(--sub);align-items:center;flex-wrap:wrap}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+#statusbar{bottom:12px;right:12px;font-size:12px;color:var(--sub);display:flex;gap:12px;align-items:center;max-width:60%}
+#status.err{color:var(--danger)}
+.spin{width:12px;height:12px;border:2px solid var(--line-strong);border-top-color:var(--accent);border-radius:50%;animation:sp .8s linear infinite;display:none}
+.busy .spin{display:inline-block}
+@keyframes sp{to{transform:rotate(360deg)}}
+#empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;pointer-events:none;z-index:2}
+#empty h2{margin:0;font-size:22px;font-weight:600}
+#empty p{margin:0;color:var(--sub);max-width:440px;line-height:1.6}
+#empty .chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;pointer-events:auto}
+
+aside{border-left:1px solid var(--line);background:var(--panel);overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:18px}
+aside h3{margin:0 0 8px;font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.4px}
+#resList{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+#resList button{width:100%;text-align:left;display:flex;flex-direction:column;gap:3px;padding:9px 10px;background:transparent}
+#resList .t{font-size:13px;line-height:1.4}
+#resList .m{font-size:11px;color:var(--muted)}
+.d-role{font-size:11px;font-weight:600;letter-spacing:.4px}
+#dTitle{margin:4px 0 8px;font-size:17px;line-height:1.45;font-weight:600}
+.d-meta,.d-authors{color:var(--sub);font-size:12px;line-height:1.6}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.stat{background:var(--panel-2);border-radius:8px;padding:9px 10px}
+.stat span{display:block;font-size:11px;color:var(--muted)}
+.stat b{font-size:17px}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.links{display:flex;gap:14px;margin-top:12px;font-size:12px}
+#dAbs{color:var(--sub);line-height:1.7;font-size:13px;margin:0;white-space:pre-wrap}
+.note{font-size:11px;color:var(--muted);line-height:1.5}
+.keybox{display:flex;flex-direction:column;gap:8px}
+.float-tooltip-kap .tip{max-width:300px;font-family:var(--font);font-size:12px;line-height:1.5}
+@media (max-width:900px){
+  main{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) 42vh}
+  aside{border-left:0;border-top:1px solid var(--line)}
+  #ctrl{width:210px}
+  #crumbs{left:12px;top:auto;bottom:56px}
+  .brand span{display:none}
+}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand"><b>Paper Constellation</b><span>논문 별자리 탐색기 · OpenAlex</span></div>
+    <form class="searchbar" id="searchForm" autocomplete="off">
+      <label for="q" class="sr">논문 검색</label>
+      <input type="search" id="q" maxlength="300" placeholder="키워드, DOI(10.xxxx/...), OpenAlex ID(W...)">
+      <button type="submit" class="primary">검색</button>
+    </form>
+    <div class="hdr-right">
+      <button type="button" id="btnExport">저장</button>
+      <button type="button" id="btnImport">불러오기</button>
+      <input type="file" id="fileImport" accept="application/json,.json" hidden>
+      <button type="button" id="btnReset">초기화</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="stage">
+      <div id="graph"></div>
+
+      <div id="empty">
+        <h2>시드 논문을 골라 별자리를 시작하세요</h2>
+        <p>논문을 검색해 하나를 선택하면, 그 논문이 참고한 과거 논문과 인용한 후속 논문이 3D 그물로 펼쳐집니다. 별을 클릭하며 계속 타고 가세요.</p>
+        <div class="chips">
+          <button type="button" data-q="attention is all you need">attention is all you need</button>
+          <button type="button" data-q="CRISPR Cas9 genome editing">CRISPR Cas9</button>
+          <button type="button" data-q="graph neural networks">graph neural networks</button>
+        </div>
+      </div>
+
+      <div class="overlay" id="ctrl">
+        <div class="lbl">배치 방식</div>
+        <div class="seg" role="group" aria-label="배치 방식">
+          <button type="button" id="lySpace" class="on">우주형</button>
+          <button type="button" id="lyPillar">시간 기둥형</button>
+        </div>
+        <div class="lbl">한 번에 펼칠 논문 수</div>
+        <div class="row"><input type="range" id="perExpand" min="5" max="30" step="5" value="10"><b id="perExpandOut">10</b></div>
+        <label class="row"><input type="checkbox" id="autoExpand" checked> 클릭 시 자동으로 펼치기</label>
+      </div>
+
+      <div class="overlay" id="crumbs" aria-label="탐색 경로"></div>
+
+      <div class="overlay" id="legend">
+        <span><span class="dot" style="background:var(--c-seed)"></span>시드</span>
+        <span><span class="dot" style="background:var(--c-ref)"></span>참고한 과거 논문</span>
+        <span><span class="dot" style="background:var(--c-cite)"></span>인용한 후속 논문</span>
+        <span id="pillarHint" hidden>위 = 최신 · 아래 = 과거</span>
+      </div>
+
+      <div class="overlay" id="statusbar">
+        <span class="spin" aria-hidden="true"></span>
+        <span id="status" role="status" aria-live="polite">준비됨</span>
+        <span id="count">노드 0</span>
+        <span id="budget"></span>
+      </div>
+    </div>
+
+    <aside>
+      <section id="results" hidden>
+        <h3>검색 결과</h3>
+        <ul id="resList"></ul>
+      </section>
+
+      <section id="detail" hidden>
+        <div class="d-role" id="dRole"></div>
+        <h2 id="dTitle"></h2>
+        <div class="d-meta" id="dMeta"></div>
+        <div class="d-authors" id="dAuthors"></div>
+        <div class="stats">
+          <div class="stat"><span>피인용</span><b id="dCited">0</b></div>
+          <div class="stat"><span>참고문헌</span><b id="dRefs">0</b></div>
+        </div>
+        <div class="actions">
+          <button type="button" id="bRef">참고문헌 펼치기</button>
+          <button type="button" id="bCite">피인용 펼치기</button>
+        </div>
+        <div class="links">
+          <a id="lOA" target="_blank" rel="noopener noreferrer">OpenAlex에서 보기</a>
+          <a id="lDOI" target="_blank" rel="noopener noreferrer">원문(DOI)</a>
+        </div>
+        <h3 style="margin-top:16px">초록</h3>
+        <p id="dAbs"></p>
+      </section>
+
+      <section class="keybox">
+        <h3>OpenAlex API 키</h3>
+        <input type="password" id="apiKey" maxlength="200" placeholder="무료 키 입력 (openalex.org/settings/api)" autocomplete="off" spellcheck="false">
+        <label class="row"><input type="checkbox" id="rememberKey"> 이 탭이 열려 있는 동안만 기억</label>
+        <div class="note" id="keyNote">키 없이도 시험은 가능하지만 하루 사용량이 매우 작습니다. 무료 키를 넣으면 한도가 크게 늘어납니다.</div>
+      </section>
+    </aside>
+  </main>
+</div>
+
+<script>
+'use strict';
+(() => {
+  /* ===================== 설정 ===================== */
+  const API = 'https://api.openalex.org';
+  const FIELDS = 'id,doi,display_name,publication_year,cited_by_count,authorships,primary_location,referenced_works_count';
+  const MAX_NODES = 600;
+  const CACHE_MAX = 300;
+  const PATH_MAX = 12;
+  const YEAR_SCALE = 12;
+  const ID_RE = /^W\d{1,12}$/;
+  const KEY_RE = /^[\x21-\x7E]{8,200}$/;   // 공백 없는 인쇄 가능 ASCII (키 형식이 바뀌어도 막히지 않도록)
+  const LIB_URLS = [
+    'https://cdn.jsdelivr.net/npm/3d-force-graph@1.76.2/dist/3d-force-graph.min.js',
+    'https://unpkg.com/3d-force-graph@1.76.2/dist/3d-force-graph.min.js'
+  ];
+  const COLOR = { seed:'#F2C46D', ref:'#4FC3A1', cite:'#9B8CFF', sel:'#FFFFFF' };
+  const DIM   = { seed:'#6E5A33', ref:'#24584A', cite:'#463F78' };
+  const LINK_ON = '#E6EEF8', LINK_OFF = '#4C6488';
+  const ROLE_LABEL = { seed:'시드 논문', ref:'참고한 과거 논문', cite:'인용한 후속 논문' };
+  const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const $ = id => document.getElementById(id);
+  const state = {
+    nodes: new Map(), links: new Map(), selected: null, path: [],
+    layout: 'space', perExpand: 10, autoExpand: true, apiKey: '', baseYear: 2000,
+    hlNodes: new Set(), hlLinks: new Set()
+  };
+  const cache = new Map();
+  const inflight = new Map();
+  let searchCtrl = null;
+  let busyCount = 0;
+
+  /* ===================== 유틸 ===================== */
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const endId = x => (x && typeof x === 'object') ? x.id : x;
+  function shortId(u){ if (typeof u !== 'string') return null; const m = u.match(/W\d{1,12}$/); return m ? m[0] : null; }
+  function safeUrl(u){ try { const x = new URL(u); return x.protocol === 'https:' ? x.href : null; } catch { return null; } }
+  function setStatus(msg, isErr){ const s = $('status'); s.textContent = msg; s.classList.toggle('err', !!isErr); }
+  function setBusy(on){ busyCount = Math.max(0, busyCount + (on ? 1 : -1)); $('statusbar').classList.toggle('busy', busyCount > 0); }
+  function updateCount(){ $('count').textContent = `노드 ${state.nodes.size} / ${MAX_NODES}`; }
+
+  /* ===================== API (캐시 + 중복 방지 + 429 재시도) ===================== */
+  function buildUrl(path, params){
+    const u = new URL(API + path);
+    for (const [k, v] of Object.entries(params || {})) if (v !== undefined && v !== null && v !== '') u.searchParams.set(k, String(v));
+    if (state.apiKey) u.searchParams.set('api_key', state.apiKey);
+    return u.toString();
+  }
+  function api(path, params, signal){
+    const key = path + '?' + new URLSearchParams(params || {}).toString();
+    if (cache.has(key)) { const v = cache.get(key); cache.delete(key); cache.set(key, v); return Promise.resolve(v); }
+    if (!signal && inflight.has(key)) return inflight.get(key);
+    const p = (async () => {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        let res;
+        try {
+          res = await fetch(buildUrl(path, params), { signal, credentials:'omit', referrerPolicy:'no-referrer', headers:{ 'Accept':'application/json' } });
+        } catch (e) {
+          if (e && e.name === 'AbortError') throw e;
+          throw new Error('OpenAlex에 연결하지 못했습니다. 인터넷 연결을 확인하거나, 미리보기 화면이 아니라 다운로드한 파일을 크롬에서 직접 열어 주세요.');
+        }
+        if (res.status === 429 && attempt === 0) {
+          const ra = Math.min(10, Math.max(1, parseFloat(res.headers.get('Retry-After')) || 2));
+          setStatus(`요청 한도에 걸려 ${ra}초 후 다시 시도합니다…`);
+          await sleep(ra * 1000);
+          continue;
+        }
+        if (!res.ok) {
+          let detail = '';
+          try {
+            const b = await res.json();
+            const r = b && (b.error || b.reason || b.code || b.message);
+            if (typeof r === 'string') detail = r.slice(0, 160);
+          } catch {}
+          let msg = `OpenAlex 오류 (${res.status})`;
+          if (res.status === 429) msg = '하루 사용량 또는 초당 요청 한도를 넘었습니다.';
+          else if (res.status === 401 || res.status === 403) {
+            msg = /not_activated/i.test(detail)
+              ? 'API 키가 아직 활성화되지 않았습니다. OpenAlex에서 온 메일의 활성화 링크를 눌러 주세요.'
+              : 'API 키가 거부되었습니다. 키를 지우면 키 없이 검색됩니다.';
+          }
+          else if (res.status === 404) msg = '해당 논문을 찾을 수 없습니다.';
+          if (detail && res.status !== 404) msg += ` [${detail}]`;
+          throw new Error(msg);
+        }
+        const rem = res.headers.get('X-RateLimit-Remaining');
+        if (rem !== null) $('budget').textContent = '남은 한도 ' + String(rem).slice(0, 12);
+        const data = await res.json();
+        cache.set(key, data);
+        if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
+        return data;
+      }
+      throw new Error('요청 한도에 걸렸습니다. 잠시 후 다시 시도해 주세요.');
+    })();
+    if (!signal) { inflight.set(key, p); p.finally(() => inflight.delete(key)).catch(() => {}); }
+    return p;
+  }
+
+  /* ===================== 데이터 변환 ===================== */
+  function toNode(w, role){
+    const id = shortId(w && w.id);
+    if (!id) return null;
+    const auth = Array.isArray(w.authorships) ? w.authorships : [];
+    const authors = auth.slice(0, 6).map(a => a && a.author && a.author.display_name).filter(x => typeof x === 'string').map(x => x.slice(0, 120));
+    const src = w.primary_location && w.primary_location.source;
+    return {
+      id,
+      title: String(w.display_name || '(제목 없음)').slice(0, 400),
+      year: Number.isInteger(w.publication_year) ? w.publication_year : null,
+      cited: Math.max(0, Number(w.cited_by_count) || 0),
+      refs: Math.max(0, Number(w.referenced_works_count) || 0),
+      doi: typeof w.doi === 'string' ? safeUrl(w.doi) : null,
+      venue: src && typeof src.display_name === 'string' ? src.display_name.slice(0, 200) : '',
+      authors, moreAuthors: auth.length > 6,
+      role, expRef: false, expCite: false
+    };
+  }
+  function rebuildAbstract(inv){
+    if (!inv || typeof inv !== 'object') return '';
+    const arr = [];
+    for (const [w, pos] of Object.entries(inv)) {
+      if (!Array.isArray(pos)) continue;
+      for (const p of pos) if (Number.isInteger(p) && p >= 0 && p < 5000) arr[p] = w;
+    }
+    return arr.filter(Boolean).join(' ').slice(0, 3000);
+  }
+
+  /* ===================== 그래프 초기화 (라이브러리 로드 후 실행) ===================== */
+  const el = $('graph');
+  let Graph = null;
+  function nodeColor(n){
+    if (state.selected && n.id === state.selected.id) return COLOR.sel;
+    if (state.hlNodes.size && !state.hlNodes.has(n.id)) return DIM[n.role] || DIM.cite;
+    return COLOR[n.role] || COLOR.cite;
+  }
+  const linkOn = l => state.hlLinks.has(l);
+
+  function loadScript(src){
+    return new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = src; s.async = true; s.crossOrigin = 'anonymous'; s.referrerPolicy = 'no-referrer';
+      let t = 0;
+      const done = ok => { s.onload = s.onerror = null; clearTimeout(t); if (ok) resolve(); else { s.remove(); reject(new Error('load')); } };
+      t = setTimeout(() => done(false), 15000);
+      s.onload = () => done(true);
+      s.onerror = () => done(false);
+      document.head.appendChild(s);
+    });
+  }
+  async function loadLib(){
+    for (const u of LIB_URLS) {
+      if (typeof window.ForceGraph3D === 'function') return true;
+      try { await loadScript(u); } catch {}
+    }
+    return typeof window.ForceGraph3D === 'function';
+  }
+  function initGraph(){
+    try {
+      Graph = new window.ForceGraph3D(el, { controlType: 'orbit' });
+    } catch (e) {
+      Graph = null;
+      return false;
+    }
+    Graph
+      .backgroundColor('#081221')
+      .showNavInfo(false)
+      .enableNodeDrag(false)
+      .nodeId('id')
+      .nodeRelSize(3)
+      .nodeResolution(12)
+      .nodeOpacity(0.95)
+      .nodeVal(n => 1 + Math.log10(n.cited + 1) * 2.2)
+      .nodeColor(nodeColor)
+      .nodeLabel(n => `<div class="tip"><b>${esc(n.title)}</b><br>${n.year ?? '연도 미상'} · 피인용 ${n.cited.toLocaleString()}</div>`)
+      .linkColor(l => linkOn(l) ? LINK_ON : LINK_OFF)
+      .linkOpacity(0.45)
+      .linkWidth(l => linkOn(l) ? 0.9 : 0)
+      .linkDirectionalArrowLength(3)
+      .linkDirectionalArrowRelPos(1)
+      .linkDirectionalParticles(l => linkOn(l) ? 2 : 0)
+      .linkDirectionalParticleWidth(1.4)
+      .linkDirectionalParticleSpeed(0.006)
+      .cooldownTicks(220)
+      .onNodeHover(n => { el.style.cursor = n ? 'pointer' : 'grab'; })
+      .onNodeClick(n => selectNode(n, true));
+    try { Graph.d3Force('charge').strength(-70); Graph.d3Force('link').distance(42); } catch {}
+    const r = $('stage').getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) Graph.width(Math.floor(r.width)).height(Math.floor(r.height));
+    return true;
+  }
+
+  function refreshStyles(){
+    if (!Graph) return;
+    Graph.nodeColor(Graph.nodeColor())
+      .linkColor(Graph.linkColor())
+      .linkWidth(Graph.linkWidth())
+      .linkDirectionalParticles(Graph.linkDirectionalParticles());
+  }
+  function pushGraph(){
+    if (Graph) Graph.graphData({ nodes: Array.from(state.nodes.values()), links: Array.from(state.links.values()) });
+    updateCount();
+    $('empty').hidden = state.nodes.size > 0;
+  }
+
+  /* ===================== 배치 방식 ===================== */
+  function applyFy(n){
+    if (state.layout === 'pillar' && n.year != null) n.fy = (n.year - state.baseYear) * YEAR_SCALE;
+    else delete n.fy;
+  }
+  function setLayout(mode){
+    state.layout = mode === 'pillar' ? 'pillar' : 'space';
+    $('lySpace').classList.toggle('on', state.layout === 'space');
+    $('lyPillar').classList.toggle('on', state.layout === 'pillar');
+    $('pillarHint').hidden = state.layout !== 'pillar';
+    for (const n of state.nodes.values()) applyFy(n);
+    if (state.nodes.size && Graph) { Graph.d3ReheatSimulation(); if (state.selected) setTimeout(() => flyTo(state.selected), 600); }
+  }
+
+  /* ===================== 노드 추가 / 펼치기 ===================== */
+  function addWorks(parent, works, role){
+    let added = 0, skipped = 0;
+    for (const w of works) {
+      const id = shortId(w && w.id);
+      if (!id || id === parent.id) continue;
+      let n = state.nodes.get(id);
+      if (!n) {
+        if (state.nodes.size >= MAX_NODES) { skipped++; continue; }
+        n = toNode(w, role);
+        if (!n) continue;
+        const px = Number.isFinite(parent.x) ? parent.x : 0, py = Number.isFinite(parent.y) ? parent.y : 0, pz = Number.isFinite(parent.z) ? parent.z : 0;
+        n.x = px + (Math.random() - .5) * 40; n.y = py + (Math.random() - .5) * 40; n.z = pz + (Math.random() - .5) * 40;
+        applyFy(n);
+        state.nodes.set(id, n);
+        added++;
+      }
+      const s = role === 'ref' ? parent.id : id;
+      const t = role === 'ref' ? id : parent.id;
+      const k = s + '>' + t;
+      if (!state.links.has(k)) state.links.set(k, { source: s, target: t });
+    }
+    return { added, skipped };
+  }
+
+  async function expand(node, which){
+    if (!node || node._loading) return;
+    const K = state.perExpand;
+    const jobs = [];
+    if ((which === 'ref' || which === 'both') && !node.expRef && node.refs > 0)
+      jobs.push(['ref', api('/works', { filter: 'cited_by:' + node.id, sort: 'cited_by_count:desc', per_page: K, select: FIELDS })]);
+    if ((which === 'cite' || which === 'both') && !node.expCite && node.cited > 0)
+      jobs.push(['cite', api('/works', { filter: 'cites:' + node.id, sort: 'cited_by_count:desc', per_page: K, select: FIELDS })]);
+    if (!jobs.length) { setStatus('더 펼칠 논문이 없습니다.'); return; }
+
+    node._loading = true; setBusy(true); setStatus('논문을 불러오는 중…');
+    try {
+      const results = await Promise.allSettled(jobs.map(j => j[1]));
+      let added = 0, skipped = 0, err = null;
+      results.forEach((r, i) => {
+        const role = jobs[i][0];
+        if (r.status === 'fulfilled') {
+          const list = r.value && Array.isArray(r.value.results) ? r.value.results : [];
+          const res = addWorks(node, list, role);
+          added += res.added; skipped += res.skipped;
+          if (role === 'ref') node.expRef = true; else node.expCite = true;
+        } else err = r.reason;
+      });
+      pushGraph();
+      if (state.selected === node) { highlight(node); renderDetail(node); }
+      if (err) setStatus(err.message || '일부 데이터를 불러오지 못했습니다.', true);
+      else if (skipped) setStatus(`노드 상한(${MAX_NODES})에 도달해 ${skipped}편은 추가하지 않았습니다.`, true);
+      else setStatus(`새 논문 ${added}편을 펼쳤습니다.`);
+    } finally {
+      node._loading = false; setBusy(false);
+    }
+  }
+
+  /* ===================== 선택 / 하이라이트 / 카메라 ===================== */
+  function highlight(n){
+    state.hlNodes.clear(); state.hlLinks.clear();
+    if (n) {
+      state.hlNodes.add(n.id);
+      for (const l of state.links.values()) {
+        const s = endId(l.source), t = endId(l.target);
+        if (s === n.id || t === n.id) { state.hlLinks.add(l); state.hlNodes.add(s === n.id ? t : s); }
+      }
+    }
+    refreshStyles();
+  }
+  function flyTo(n){
+    if (!Graph || !n || !Number.isFinite(n.x)) return;
+    const d = 150, h = Math.hypot(n.x, n.y, n.z);
+    const pos = h < 1 ? { x: 0, y: 0, z: d } : { x: n.x * (1 + d / h), y: n.y * (1 + d / h), z: n.z * (1 + d / h) };
+    Graph.cameraPosition(pos, { x: n.x, y: n.y, z: n.z }, reduceMotion ? 0 : 1100);
+  }
+  function selectNode(n, fromClick){
+    if (!n) return;
+    state.selected = n;
+    const i = state.path.indexOf(n.id);
+    if (i >= 0) state.path = state.path.slice(0, i + 1);
+    else { state.path.push(n.id); if (state.path.length > PATH_MAX) state.path.shift(); }
+    renderCrumbs(); highlight(n); renderDetail(n); flyTo(n); loadAbstract(n);
+    if (fromClick && state.autoExpand && !(n.expRef && n.expCite)) expand(n, 'both');
+  }
+
+  /* ===================== 패널 렌더링 (textContent만 사용) ===================== */
+  function renderDetail(n){
+    $('detail').hidden = false;
+    const role = $('dRole');
+    role.textContent = ROLE_LABEL[n.role] || '';
+    role.style.color = COLOR[n.role] || COLOR.cite;
+    $('dTitle').textContent = n.title;
+    $('dMeta').textContent = [n.year ?? '연도 미상', n.venue].filter(Boolean).join(' · ');
+    $('dAuthors').textContent = n.authors.length ? n.authors.join(', ') + (n.moreAuthors ? ' 외' : '') : '저자 정보 없음';
+    $('dCited').textContent = n.cited.toLocaleString();
+    $('dRefs').textContent = n.refs.toLocaleString();
+    const bRef = $('bRef'), bCite = $('bCite');
+    bRef.textContent = n.expRef ? '참고문헌 펼침 완료' : '참고문헌 펼치기';
+    bRef.disabled = n.expRef || n.refs === 0 || !!n._loading;
+    bCite.textContent = n.expCite ? '피인용 펼침 완료' : '피인용 펼치기';
+    bCite.disabled = n.expCite || n.cited === 0 || !!n._loading;
+    $('lOA').href = 'https://openalex.org/' + n.id;
+    const doi = $('lDOI');
+    if (n.doi) { doi.href = n.doi; doi.hidden = false; } else { doi.removeAttribute('href'); doi.hidden = true; }
+    $('dAbs').textContent = n.abstract === undefined ? '불러오는 중…' : (n.abstract || '초록 정보가 없습니다.');
+  }
+  async function loadAbstract(n){
+    if (n.abstract !== undefined || !ID_RE.test(n.id)) return;
+    try {
+      const d = await api('/works/' + n.id, { select: 'id,abstract_inverted_index' });
+      n.abstract = rebuildAbstract(d && d.abstract_inverted_index);
+    } catch { n.abstract = ''; }
+    if (state.selected === n) $('dAbs').textContent = n.abstract || '초록 정보가 없습니다.';
+  }
+  function renderCrumbs(){
+    const box = $('crumbs');
+    box.replaceChildren();
+    state.path.forEach((id, i) => {
+      const n = state.nodes.get(id);
+      if (!n) return;
+      if (i > 0) { const s = document.createElement('span'); s.className = 'sep'; s.textContent = '›'; box.appendChild(s); }
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = n.title; b.title = n.title; b.dataset.id = id;
+      box.appendChild(b);
+    });
+  }
+  $('crumbs').addEventListener('click', e => {
+    const b = e.target.closest('button[data-id]');
+    if (b) selectNode(state.nodes.get(b.dataset.id), false);
+  });
+
+  /* ===================== 검색 ===================== */
+  async function doSearch(raw){
+    const q = String(raw || '').trim().slice(0, 300);
+    if (!q) { setStatus('검색어를 입력해 주세요.', true); $('q').focus(); return; }
+    if (searchCtrl) searchCtrl.abort();
+    searchCtrl = new AbortController();
+    let params;
+    const wid = q.match(/\bW\d{1,12}\b/i);
+    const doi = q.match(/10\.\d{4,9}\/[^\s,|]+/);
+    if (wid) params = { filter: 'openalex:' + wid[0].toUpperCase(), select: FIELDS };
+    else if (doi) params = { filter: 'doi:' + doi[0].replace(/[.)\]]+$/, ''), select: FIELDS };
+    else params = { search: q, per_page: 15, select: FIELDS };
+    setBusy(true); setStatus('검색 중…');
+    try {
+      const d = await api('/works', params, searchCtrl.signal);
+      renderResults(d && Array.isArray(d.results) ? d.results : []);
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+      setStatus(e.message || '검색에 실패했습니다.', true);
+    } finally { setBusy(false); }
+  }
+  let lastResults = [];
+  function renderResults(list){
+    lastResults = list.slice(0, 15);
+    const ul = $('resList');
+    ul.replaceChildren();
+    $('results').hidden = false;
+    if (!lastResults.length) {
+      const li = document.createElement('li'); li.className = 'note'; li.textContent = '검색 결과가 없습니다. 다른 키워드로 시도해 보세요.';
+      ul.appendChild(li); setStatus('검색 결과가 없습니다.'); return;
+    }
+    lastResults.forEach((w, i) => {
+      const li = document.createElement('li');
+      const b = document.createElement('button'); b.type = 'button'; b.dataset.i = String(i);
+      const t = document.createElement('span'); t.className = 't'; t.textContent = String(w.display_name || '(제목 없음)').slice(0, 300);
+      const m = document.createElement('span'); m.className = 'm';
+      const first = w.authorships && w.authorships[0] && w.authorships[0].author && w.authorships[0].author.display_name;
+      m.textContent = [w.publication_year, '피인용 ' + (Number(w.cited_by_count) || 0).toLocaleString(), typeof first === 'string' ? first.slice(0, 60) : ''].filter(Boolean).join(' · ');
+      b.append(t, m); li.appendChild(b); ul.appendChild(li);
+    });
+    setStatus(`검색 결과 ${lastResults.length}건 · 시드로 쓸 논문을 고르세요.`);
+  }
+  $('resList').addEventListener('click', e => {
+    const b = e.target.closest('button[data-i]');
+    if (!b) return;
+    const w = lastResults[Number(b.dataset.i)];
+    if (w) startFrom(w);
+  });
+
+  function clearGraph(){
+    state.nodes.clear(); state.links.clear(); state.path = []; state.selected = null;
+    state.hlNodes.clear(); state.hlLinks.clear();
+    pushGraph(); renderCrumbs(); $('detail').hidden = true;
+  }
+  function startFrom(w){
+    const n = toNode(w, 'seed');
+    if (!n) { setStatus('이 논문은 사용할 수 없습니다.', true); return; }
+    clearGraph();
+    n.x = 0; n.y = 0; n.z = 0;
+    state.baseYear = n.year ?? new Date().getFullYear();
+    applyFy(n);
+    state.nodes.set(n.id, n);
+    pushGraph();
+    selectNode(n, false);
+    expand(n, 'both');
+  }
+
+  /* ===================== 저장 / 불러오기 ===================== */
+  function exportJSON(){
+    if (!state.nodes.size) { setStatus('저장할 별자리가 없습니다.', true); return; }
+    const data = {
+      app: 'paper-constellation', v: 1, layout: state.layout, baseYear: state.baseYear, path: state.path,
+      nodes: Array.from(state.nodes.values(), n => ({ id:n.id, title:n.title, year:n.year, cited:n.cited, refs:n.refs, doi:n.doi, venue:n.venue, authors:n.authors, moreAuthors:n.moreAuthors, role:n.role, expRef:n.expRef, expCite:n.expCite })),
+      links: Array.from(state.links.values(), l => [endId(l.source), endId(l.target)])
+    };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = 'paper-constellation.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setStatus('별자리를 JSON 파일로 저장했습니다.');
+  }
+  async function importJSON(file){
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) { setStatus('파일이 너무 큽니다 (최대 5MB).', true); return; }
+    let d;
+    try { d = JSON.parse(await file.text()); } catch { setStatus('올바른 JSON 파일이 아닙니다.', true); return; }
+    if (!d || d.app !== 'paper-constellation' || !Array.isArray(d.nodes) || !Array.isArray(d.links)) { setStatus('이 앱에서 저장한 파일이 아닙니다.', true); return; }
+    clearGraph();
+    const str = (v, max) => typeof v === 'string' ? v.slice(0, max) : '';
+    const num = v => Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0;
+    state.baseYear = Number.isInteger(d.baseYear) ? d.baseYear : 2000;
+    for (const r of d.nodes.slice(0, MAX_NODES)) {
+      if (!r || !ID_RE.test(r.id)) continue;
+      const n = {
+        id: r.id, title: str(r.title, 400) || '(제목 없음)',
+        year: Number.isInteger(r.year) ? r.year : null, cited: num(r.cited), refs: num(r.refs),
+        doi: typeof r.doi === 'string' ? safeUrl(r.doi) : null, venue: str(r.venue, 200),
+        authors: Array.isArray(r.authors) ? r.authors.filter(x => typeof x === 'string').slice(0, 6).map(x => x.slice(0, 120)) : [],
+        moreAuthors: !!r.moreAuthors, role: ['seed','ref','cite'].includes(r.role) ? r.role : 'cite',
+        expRef: !!r.expRef, expCite: !!r.expCite,
+        x: (Math.random() - .5) * 200, y: (Math.random() - .5) * 200, z: (Math.random() - .5) * 200
+      };
+      applyFy(n);
+      state.nodes.set(n.id, n);
+    }
+    for (const l of d.links) {
+      if (!Array.isArray(l) || l.length !== 2) continue;
+      const [s, t] = l;
+      if (state.nodes.has(s) && state.nodes.has(t) && s !== t) state.links.set(s + '>' + t, { source: s, target: t });
+    }
+    setLayout(d.layout === 'pillar' ? 'pillar' : 'space');
+    pushGraph();
+    const path = Array.isArray(d.path) ? d.path.filter(id => state.nodes.has(id)).slice(-PATH_MAX) : [];
+    const last = path.length ? state.nodes.get(path[path.length - 1]) : state.nodes.values().next().value;
+    state.path = path.slice(0, -1);
+    if (last) selectNode(last, false);
+    setStatus(`별자리를 불러왔습니다 (논문 ${state.nodes.size}편).`);
+  }
+
+  /* ===================== 이벤트 ===================== */
+  $('searchForm').addEventListener('submit', e => { e.preventDefault(); applyKey(); doSearch($('q').value); });
+  document.querySelector('#empty .chips').addEventListener('click', e => {
+    const b = e.target.closest('button[data-q]');
+    if (b) { $('q').value = b.dataset.q; doSearch(b.dataset.q); }
+  });
+  $('lySpace').addEventListener('click', () => setLayout('space'));
+  $('lyPillar').addEventListener('click', () => setLayout('pillar'));
+  $('perExpand').addEventListener('input', e => {
+    const v = Math.min(30, Math.max(5, parseInt(e.target.value, 10) || 10));
+    state.perExpand = v; $('perExpandOut').textContent = String(v);
+  });
+  $('autoExpand').addEventListener('change', e => { state.autoExpand = e.target.checked; });
+  $('bRef').addEventListener('click', () => state.selected && expand(state.selected, 'ref'));
+  $('bCite').addEventListener('click', () => state.selected && expand(state.selected, 'cite'));
+  $('btnExport').addEventListener('click', exportJSON);
+  $('btnImport').addEventListener('click', () => $('fileImport').click());
+  $('fileImport').addEventListener('change', e => { importJSON(e.target.files && e.target.files[0]); e.target.value = ''; });
+  $('btnReset').addEventListener('click', () => { clearGraph(); setStatus('초기화했습니다.'); });
+
+  function applyKey(){
+    const v = $('apiKey').value.trim();
+    if (v && !KEY_RE.test(v)) { $('keyNote').textContent = 'API 키 형식이 올바르지 않습니다.'; state.apiKey = ''; return; }
+    state.apiKey = v;
+    $('keyNote').textContent = v ? 'API 키가 적용되었습니다.' : '키 없이도 시험은 가능하지만 하루 사용량이 매우 작습니다. 무료 키를 넣으면 한도가 크게 늘어납니다.';
+    try {
+      if ($('rememberKey').checked && v) sessionStorage.setItem('oa_key', v);
+      else sessionStorage.removeItem('oa_key');
+    } catch {}
+  }
+  $('apiKey').addEventListener('change', applyKey);
+  $('apiKey').addEventListener('input', applyKey);
+  $('rememberKey').addEventListener('change', applyKey);
+  try {
+    const k = sessionStorage.getItem('oa_key');
+    if (k && KEY_RE.test(k)) { $('apiKey').value = k; $('rememberKey').checked = true; applyKey(); }
+  } catch {}
+
+  document.addEventListener('keydown', e => {
+    if (e.key === '/' && document.activeElement !== $('q') && !(e.target instanceof HTMLInputElement)) { e.preventDefault(); $('q').focus(); }
+  });
+
+  /* ===================== 크기 / 일시정지 / 정리 ===================== */
+  const ro = new ResizeObserver(entries => {
+    const r = entries[0].contentRect;
+    if (Graph && r.width > 0 && r.height > 0) Graph.width(Math.floor(r.width)).height(Math.floor(r.height));
+  });
+  ro.observe($('stage'));
+  function onVisibility(){ if (!Graph) return; if (document.hidden) Graph.pauseAnimation(); else Graph.resumeAnimation(); }
+  document.addEventListener('visibilitychange', onVisibility);
+  window.addEventListener('pagehide', () => {
+    ro.disconnect();
+    document.removeEventListener('visibilitychange', onVisibility);
+    if (searchCtrl) searchCtrl.abort();
+    cache.clear(); inflight.clear();
+    try { if (Graph) { Graph.pauseAnimation(); if (typeof Graph._destructor === 'function') Graph._destructor(); } } catch {}
+  }, { once: true });
+
+  updateCount();
+  setStatus('3D 라이브러리를 불러오는 중…');
+  loadLib().then(ok => {
+    if (!ok) { setStatus('3D 라이브러리를 불러오지 못했습니다. 검색은 되지만 그래프는 표시되지 않습니다.', true); return; }
+    if (!initGraph()) { setStatus('이 브라우저에서 WebGL(3D)을 사용할 수 없습니다. 검색과 상세 정보만 사용할 수 있습니다.', true); return; }
+    pushGraph();
+    if (state.selected) { highlight(state.selected); flyTo(state.selected); }
+    if ($('results').hidden) setStatus('준비됨 · 논문을 검색해 시작하세요 ( / 키로 검색창 이동 )');
+  });
+})();
+</script>
+</body>
+</html>
