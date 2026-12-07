@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://unpkg.com; connect-src https://api.openalex.org; style-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Paper Constellation · 논문 별자리 탐색기</title>
+<style>
+/* ===== 디자인 토큰: 추후 UI 수정 시 이 부분만 바꾸면 전체 반영 ===== */
+:root{
+  --bg:#081221;
+  --panel:#0E1C32;
+  --panel-2:#13243F;
+  --line:rgba(140,170,210,.18);
+  --line-strong:rgba(140,170,210,.35);
+  --text:#E6EEF8;
+  --sub:#A6B8CF;
+  --muted:#6F86A3;
+  --accent:#5B9BFF;
+  --danger:#FF8A8A;
+  --c-seed:#F2C46D;
+  --c-ref:#4FC3A1;
+  --c-cite:#9B8CFF;
+  --radius:10px;
+  --font:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Segoe UI",sans-serif;
+  --aside-w:360px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:var(--font);font-size:14px;overflow:hidden}
+button,input{font-family:inherit;font-size:13px;color:inherit}
+button{background:var(--panel-2);border:1px solid var(--line-strong);border-radius:8px;padding:7px 12px;cursor:pointer;transition:background .15s,border-color .15s}
+button:hover:not(:disabled){border-color:var(--accent)}
+button:disabled{opacity:.45;cursor:default}
+button.primary{background:var(--accent);border-color:var(--accent);color:#06101F;font-weight:600}
+input[type=text],input[type=password],input[type=search]{background:#0A1628;border:1px solid var(--line-strong);border-radius:8px;padding:8px 10px;outline:none;width:100%}
+input:focus{border-color:var(--accent)}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+
+#app{position:fixed;inset:0;display:grid;grid-template-rows:60px minmax(0,1fr)}
+header{display:flex;align-items:center;gap:16px;padding:0 18px;border-bottom:1px solid var(--line);background:var(--panel)}
+.brand{display:flex;flex-direction:column;line-height:1.15;white-space:nowrap}
+.brand b{font-size:15px;letter-spacing:.3px}
+.brand span{font-size:11px;color:var(--muted)}
+.searchbar{flex:1;display:flex;gap:8px;max-width:720px}
+.hdr-right{margin-left:auto;display:flex;gap:8px;align-items:center}
+
+main{position:relative;display:grid;grid-template-columns:minmax(0,1fr) var(--aside-w);min-height:0}
+#stage{position:relative;min-width:0;min-height:0;overflow:hidden}
+#graph{position:absolute;inset:0}
+.overlay{position:absolute;z-index:5;background:rgba(14,28,50,.86);border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px;backdrop-filter:blur(6px)}
+#ctrl{top:12px;left:12px;display:flex;flex-direction:column;gap:10px;width:250px}
+.seg{display:flex;border:1px solid var(--line-strong);border-radius:8px;overflow:hidden}
+.seg button{flex:1;border:0;border-radius:0;background:transparent;padding:7px 6px}
+.seg button.on{background:var(--accent);color:#06101F;font-weight:600}
+.row{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--sub)}
+.row input[type=range]{flex:1;accent-color:var(--accent)}
+.lbl{font-size:11px;color:var(--muted);margin-bottom:-4px}
+#crumbs{top:12px;left:278px;right:12px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px;min-height:38px}
+#crumbs:empty{display:none}
+#crumbs button{padding:3px 8px;font-size:12px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#crumbs .sep{color:var(--muted)}
+#legend{bottom:12px;left:12px;display:flex;gap:14px;font-size:12px;color:var(--sub);align-items:center;flex-wrap:wrap}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+#statusbar{bottom:12px;right:12px;font-size:12px;color:var(--sub);display:flex;gap:12px;align-items:center;max-width:60%}
+#status.err{color:var(--danger)}
+.spin{width:12px;height:12px;border:2px solid var(--line-strong);border-top-color:var(--accent);border-radius:50%;animation:sp .8s linear infinite;display:none}
+.busy .spin{display:inline-block}
+@keyframes sp{to{transform:rotate(360deg)}}
+#empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;pointer-events:none;z-index:2}
+#empty h2{margin:0;font-size:22px;font-weight:600}
+#empty p{margin:0;color:var(--sub);max-width:440px;line-height:1.6}
+#empty .chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;pointer-events:auto}
+
+aside{border-left:1px solid var(--line);background:var(--panel);overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:18px}
+aside h3{margin:0 0 8px;font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.4px}
+#resList{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+#resList button{width:100%;text-align:left;display:flex;flex-direction:column;gap:3px;padding:9px 10px;background:transparent}
+#resList .t{font-size:13px;line-height:1.4}
+#resList .m{font-size:11px;color:var(--muted)}
+.d-role{font-size:11px;font-weight:600;letter-spacing:.4px}
+#dTitle{margin:4px 0 8px;font-size:17px;line-height:1.45;font-weight:600}
+.d-meta,.d-authors{color:var(--sub);font-size:12px;line-height:1.6}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.stat{background:var(--panel-2);border-radius:8px;padding:9px 10px}
+.stat span{display:block;font-size:11px;color:var(--muted)}
+.stat b{font-size:17px}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.links{display:flex;gap:14px;margin-top:12px;font-size:12px}
+#dAbs{color:var(--sub);line-height:1.7;font-size:13px;margin:0;white-space:pre-wrap}
+.note{font-size:11px;color:var(--muted);line-height:1.5}
+.keybox{display:flex;flex-direction:column;gap:8px}
+.float-tooltip-kap .tip{max-width:300px;font-family:var(--font);font-size:12px;line-height:1.5}
+@media (max-width:900px){
+  main{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) 42vh}
+  aside{border-left:0;border-top:1px solid var(--line)}
+  #ctrl{width:210px}
+  #crumbs{left:12px;top:auto;bottom:56px}
+  .brand span{display:none}
+}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand"><b>Paper Constellation</b><span>논문 별자리 탐색기 · OpenAlex</span></div>
+    <form class="searchbar" id="searchForm" autocomplete="off">
+      <label for="q" class="sr">논문 검색</label>
+      <input type="search" id="q" maxlength="300" placeholder="키워드, DOI(10.xxxx/...), OpenAlex ID(W...)">
+      <button type="submit" class="primary">검색</button>
+    </form>
+    <div class="hdr-right">
+      <button type="button" id="btnExport">저장</button>
+      <button type="button" id="btnImport">불러오기</button>
+      <input type="file" id="fileImport" accept="application/json,.json" hidden>
+      <button type="button" id="btnReset">초기화</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="stage">
+      <div id="graph"></div>
+
+      <div id="empty">
+        <h2>시드 논문을 골라 별자리를 시작하세요</h2>
+        <p>논문을 검색해 하나를 선택하면, 그 논문이 참고한 과거 논문과 인용한 후속 논문이 3D 그물로 펼쳐집니다. 별을 클릭하며 계속 타고 가세요.</p>
+        <div class="chips">
+          <button type="button" data-q="attention is all you need">attention is all you need</button>
+          <button type="button" data-q="CRISPR Cas9 genome editing">CRISPR Cas9</button>
+          <button type="button" data-q="graph neural networks">graph neural networks</button>
+        </div>
+      </div>
+
+      <div class="overlay" id="ctrl">
+        <div class="lbl">배치 방식</div>
+        <div class="seg" role="group" aria-label="배치 방식">
+          <button type="button" id="lySpace" class="on">우주형</button>
+          <button type="button" id="lyPillar">시간 기둥형</button>
+        </div>
+        <div class="lbl">한 번에 펼칠 논문 수</div>
+        <div class="row"><input type="range" id="perExpand" min="5" max="30" step="5" value="10"><b id="perExpandOut">10</b></div>
+        <label class="row"><input type="checkbox" id="autoExpand" checked> 클릭 시 자동으로 펼치기</label>
+      </div>
+
+      <div class="overlay" id="crumbs" aria-label="탐색 경로"></div>
+
+      <div class="overlay" id="legend">
+        <span><span class="dot" style="background:var(--c-seed)"></span>시드</span>
+        <span><span class="dot" style="background:var(--c-ref)"></span>참고한 과거 논문</span>
+        <span><span class="dot" style="background:var(--c-cite)"></span>인용한 후속 논문</span>
+        <span id="pillarHint" hidden>위 = 최신 · 아래 = 과거</span>
+      </div>
+
+      <div class="overlay" id="statusbar">
+        <span class="spin" aria-hidden="true"></span>
+        <span id="status" role="status" aria-live="polite">준비됨</span>
+        <span id="count">노드 0</span>
+        <span id="budget"></span>
+      </div>
+    </div>
+
+    <aside>
+      <section id="results" hidden>
+        <h3>검색 결과</h3>
+        <ul id="resList"></ul>
+      </section>
+
+      <section id="detail" hidden>
+        <div class="d-role" id="dRole"></div>
+        <h2 id="dTitle"></h2>
+        <div class="d-meta" id="dMeta"></div>
+        <div class="d-authors" id="dAuthors"></div>
+        <div class="stats">
+          <div class="stat"><span>피인용</span><b id="dCited">0</b></div>
+          <div class="stat"><span>참고문헌</span><b id="dRefs">0</b></div>
+        </div>
+        <div class="actions">
+          <button type="button" id="bRef">참고문헌 펼치기</button>
+          <button type="button" id="bCite">피인용 펼치기</button>
+        </div>
+        <div class="links">
+          <a id="lOA" target="_blank" rel="noopener noreferrer">OpenAlex에서 보기</a>
+          <a id="lDOI" target="_blank" rel="noopener noreferrer">원문(DOI)</a>
+        </div>
+        <h3 style="margin-top:16px">초록</h3>
+        <p id="dAbs"></p>
+      </section>
+
+      <section class="keybox">
+        <h3>OpenAlex API 키</h3>
+        <input type="password" id="apiKey" maxlength="128" placeholder="무료 키 입력 (openalex.org/settings/api)" autocomplete="off" spellcheck="false">
+        <label class="row"><input type="checkbox" id="rememberKey"> 이 탭이 열려 있는 동안만 기억</label>
+        <div class="note" id="keyNote">키 없이도 시험은 가능하지만 하루 사용량이 매우 작습니다. 무료 키를 넣으면 한도가 크게 늘어납니다.</div>
+      </section>
+    </aside>
+  </main>
+</div>
+
+<script src="https://unpkg.com/3d-force-graph@1.76.2/dist/3d-force-graph.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script>
+'use strict';
+(() => {
+  /* ===================== 설정 ===================== */
+  const API = 'https://api.openalex.org';
+  const FIELDS = 'id,doi,display_name,publication_year,cited_by_count,authorships,primary_location,referenced_works_count';
+  const MAX_NODES = 600;
+  const CACHE_MAX = 300;
+  const PATH_MAX = 12;
+  const YEAR_SCALE = 12;
+  const ID_RE = /^W\d{1,12}$/;
+  const KEY_RE = /^[A-Za-z0-9_\-]{8,128}$/;
+  const COLOR = { seed:'#F2C46D', ref:'#4FC3A1', cite:'#9B8CFF', sel:'#FFFFFF' };
+  const DIM   = { seed:'#6E5A33', ref:'#24584A', cite:'#463F78' };
+  const LINK_ON = '#E6EEF8', LINK_OFF = '#4C6488';
+  const ROLE_LABEL = { seed:'시드 논문', ref:'참고한 과거 논문', cite:'인용한 후속 논문' };
+  const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const $ = id => document.getElementById(id);
+  const state = {
+    nodes: new Map(), links: new Map(), selected: null, path: [],
+    layout: 'space', perExpand: 10, autoExpand: true, apiKey: '', baseYear: 2000,
+    hlNodes: new Set(), hlLinks: new Set()
+  };
+  const cache = new Map();
+  const inflight = new Map();
+  let searchCtrl = null;
+  let busyCount = 0;
+
+  /* ===================== 유틸
