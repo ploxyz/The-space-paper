@@ -1,9 +1,8 @@
-
 <!DOCTYPE html>
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; connect-src https://api.openalex.org; style-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Paper Constellation · 논문 - 우주</title>
@@ -30,6 +29,9 @@
   --radius:10px;
   --font:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Segoe UI",sans-serif;
   --aside-w:380px;
+  --ctrl-w:240px;
+  --peek:58px;
+  --hdr:52px;
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -38,7 +40,7 @@ button,input,select{font-family:inherit;font-size:13px;color:inherit}
 button{background:var(--panel-2);border:1px solid var(--line-strong);border-radius:8px;padding:7px 12px;cursor:pointer;transition:background .15s,border-color .15s;white-space:nowrap}
 button:hover:not(:disabled){border-color:var(--accent)}
 button:disabled{opacity:.42;cursor:default}
-button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,[role=separator]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
 button.ghost{background:transparent}
 button.danger{color:var(--danger);border-color:rgba(255,138,138,.35);background:transparent}
@@ -50,28 +52,36 @@ a{color:var(--accent);text-decoration:none}
 a:hover{text-decoration:underline}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 
-#app{position:fixed;inset:0;display:grid;grid-template-rows:60px minmax(0,1fr)}
-header{display:flex;align-items:center;gap:14px;padding:0 16px;border-bottom:1px solid var(--line);background:var(--panel);position:relative;z-index:20}
+#app{position:fixed;inset:0;display:grid;grid-template-rows:var(--hdr) minmax(0,1fr)}
+header{display:flex;align-items:center;gap:12px;padding:0 14px;border-bottom:1px solid var(--line);background:var(--panel);position:relative;z-index:40}
 .brand{display:flex;flex-direction:column;line-height:1.15;white-space:nowrap}
 .brand b{font-size:15px;letter-spacing:.3px}
 .brand span{font-size:11px;color:var(--muted)}
-.searchbar{flex:1;display:flex;gap:8px;max-width:760px;position:relative;min-width:0}
+.searchbar{flex:1;display:flex;gap:8px;position:relative;min-width:0}
 .searchbar input{min-width:0}
-.hdr-right{margin-left:auto;display:flex;gap:6px;align-items:center}
-.pop{position:absolute;top:44px;left:0;width:min(420px,92vw);background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--radius);padding:14px;display:flex;flex-direction:column;gap:10px;box-shadow:0 14px 40px rgba(0,0,0,.45);z-index:30}
+.hdr-right{display:flex;gap:6px;align-items:center;flex-shrink:0}
+#btnPanel{margin-left:4px}
+#btnPanel[aria-pressed=false]{color:var(--accent);border-color:var(--accent)}
+#btnMenu{display:none;font-size:18px;line-height:1;padding:5px 11px}
+.mo,.mtx{display:none}
+.pop{position:absolute;top:calc(100% + 8px);left:0;width:min(420px,92vw);background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--radius);padding:14px;display:flex;flex-direction:column;gap:10px;box-shadow:0 14px 40px rgba(0,0,0,.45);z-index:30}
 .pop .two{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:center}
 .pop .two span{color:var(--muted)}
 
-main{position:relative;display:grid;grid-template-columns:minmax(0,1fr) var(--aside-w);min-height:0}
+main{position:relative;display:grid;grid-template-columns:minmax(0,1fr) min(var(--aside-w),55vw);min-height:0}
+main.aside-off{grid-template-columns:minmax(0,1fr)}
+main.aside-off aside{display:none}
 #stage{position:relative;min-width:0;min-height:0;overflow:hidden}
 #graph{position:absolute;inset:0}
 .overlay{position:absolute;z-index:5;background:rgba(14,28,50,.88);border:1px solid var(--line);border-radius:var(--radius);padding:10px 12px;backdrop-filter:blur(6px)}
-#ctrl{top:12px;left:12px;width:260px;padding:0;max-height:calc(100% - 120px);overflow:auto}
-#ctrl summary{cursor:pointer;padding:10px 12px;font-size:12px;font-weight:600;color:var(--sub);list-style:none;display:flex;justify-content:space-between}
+#ctrl{top:12px;left:12px;width:var(--ctrl-w);padding:0;max-height:calc(100% - 90px);overflow:auto;z-index:6}
+#ctrl:not([open]){width:auto}
+#ctrl summary{cursor:pointer;padding:10px 12px;font-size:12px;font-weight:600;color:var(--sub);list-style:none;display:flex;justify-content:space-between;gap:10px}
 #ctrl summary::-webkit-details-marker{display:none}
 #ctrl summary::after{content:'▾';color:var(--muted)}
 #ctrl:not([open]) summary::after{content:'▸'}
 .ctrl-body{display:flex;flex-direction:column;gap:9px;padding:0 12px 12px}
+.ctrl-legend{display:none;flex-wrap:wrap;gap:6px 12px;font-size:11px;color:var(--sub)}
 .seg{display:flex;border:1px solid var(--line-strong);border-radius:8px;overflow:hidden}
 .seg button{flex:1;border:0;border-radius:0;background:transparent;padding:6px 4px;font-size:12px}
 .seg button.on{background:var(--accent);color:var(--accent-ink);font-weight:600}
@@ -80,19 +90,19 @@ main{position:relative;display:grid;grid-template-columns:minmax(0,1fr) var(--as
 .lbl{font-size:11px;color:var(--muted);margin-bottom:-4px;margin-top:2px}
 .yr{display:grid;grid-template-columns:1fr auto 1fr;gap:6px;align-items:center;font-size:12px;color:var(--muted)}
 .divider{border-top:1px solid var(--line);margin:2px 0}
-#crumbs{top:12px;left:284px;right:12px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px;min-height:38px}
+#crumbs{top:12px;left:calc(var(--ctrl-w) + 24px);right:12px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px;min-height:38px}
+#stage:has(#ctrl:not([open])) #crumbs{left:128px}
 #crumbs:empty{display:none}
 #crumbs button{padding:3px 8px;font-size:12px;max-width:180px;overflow:hidden;text-overflow:ellipsis}
 #crumbs button.cur{border-color:var(--accent)}
 #crumbs .sep{color:var(--muted)}
-#bl{position:absolute;left:12px;bottom:12px;z-index:5;display:flex;flex-direction:column;gap:6px;align-items:flex-start;max-width:46%}
-#bl .overlay{position:static}
+#bl{left:12px;bottom:12px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;max-width:calc(62% - 24px);padding:8px 12px}
 #legend{display:flex;gap:12px;font-size:12px;color:var(--sub);align-items:center;flex-wrap:wrap}
-#hint{font-size:11px;color:var(--muted);padding:6px 10px}
+#hint{font-size:11px;color:var(--muted);border-left:1px solid var(--line);padding-left:14px}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:-1px}
-#statusbar{bottom:12px;right:12px;font-size:12px;color:var(--sub);display:flex;gap:12px;align-items:center;max-width:52%;flex-wrap:wrap;justify-content:flex-end}
+#statusbar{bottom:12px;right:12px;font-size:12px;color:var(--sub);display:flex;gap:12px;align-items:center;max-width:36%;flex-wrap:wrap;justify-content:flex-end;padding:8px 12px}
 #status.err{color:var(--danger)}
-.spin{width:12px;height:12px;border:2px solid var(--line-strong);border-top-color:var(--accent);border-radius:50%;animation:sp .8s linear infinite;display:none}
+.spin{width:12px;height:12px;border:2px solid var(--line-strong);border-top-color:var(--accent);border-radius:50%;animation:sp .8s linear infinite;display:none;flex-shrink:0}
 .busy .spin{display:inline-block}
 @keyframes sp{to{transform:rotate(360deg)}}
 #toast{left:50%;transform:translateX(-50%);bottom:64px;display:flex;gap:12px;align-items:center;font-size:13px;z-index:15;background:var(--panel-3);border-color:var(--line-strong);box-shadow:0 10px 30px rgba(0,0,0,.4)}
@@ -101,8 +111,13 @@ main{position:relative;display:grid;grid-template-columns:minmax(0,1fr) var(--as
 #empty p{margin:0;color:var(--sub);max-width:460px;line-height:1.6}
 .chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;pointer-events:auto}
 
-aside{border-left:1px solid var(--line);background:var(--panel);overflow:hidden;display:flex;flex-direction:column;min-height:0}
-.aside-scroll{overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:16px;flex:1;min-height:0}
+aside{position:relative;border-left:1px solid var(--line);background:var(--panel);overflow:hidden;display:flex;flex-direction:column;min-height:0}
+#asideResizer{position:absolute;left:0;top:0;bottom:0;width:6px;cursor:col-resize;z-index:3;touch-action:none}
+#asideResizer:hover,#asideResizer:focus-visible,body.resizing #asideResizer{background:linear-gradient(to right,var(--accent) 0,var(--accent) 2px,transparent 2px)}
+body.resizing{cursor:col-resize;user-select:none}
+body.resizing #graph{pointer-events:none}
+#sheetHandle{display:none}
+.aside-scroll{overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:16px;flex:1;min-height:0;overscroll-behavior:contain}
 aside h3{margin:0;font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.4px}
 .sec-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 #results{border:1px solid var(--line);border-radius:var(--radius);padding:12px;background:rgba(19,36,63,.5)}
@@ -125,8 +140,8 @@ aside h3{margin:0;font-size:12px;font-weight:600;color:var(--muted);letter-spaci
 #dTitle{margin:6px 0 8px;font-size:17px;line-height:1.45;font-weight:600}
 .d-meta,.d-authors{color:var(--sub);font-size:12px;line-height:1.6}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
-.stat{background:var(--panel-2);border-radius:8px;padding:8px 10px}
-.stat span{display:block;font-size:11px;color:var(--muted)}
+.stat{background:var(--panel-2);border-radius:8px;padding:8px 10px;min-width:0}
+.stat span{display:block;font-size:11px;color:var(--muted);white-space:nowrap}
 .stat b{font-size:16px}
 .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .actions button{white-space:normal;line-height:1.35}
@@ -162,8 +177,19 @@ td.f{color:var(--c-fav);width:14px}
 #keyState.ok{color:var(--ok)}
 #keyNote.err{color:var(--danger)}
 
-#intro{position:fixed;inset:0;z-index:50;background:rgba(4,9,18,.72);display:flex;align-items:center;justify-content:center;padding:20px}
-.intro-card{background:var(--panel);border:1px solid var(--line-strong);border-radius:14px;max-width:520px;width:100%;padding:26px;box-shadow:0 24px 60px rgba(0,0,0,.5)}
+/* --- 개요(선택 전 패널) --- */
+.ov{display:flex;flex-direction:column;gap:14px}
+.ov-card{border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;background:rgba(19,36,63,.45);display:flex;flex-direction:column;gap:10px}
+.ov-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.ov-stats .stat{padding:7px 8px}
+.ovchips{display:flex;flex-wrap:wrap;gap:6px}
+.ovchips button{max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:12px;padding:5px 10px;border-radius:999px}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:7px 12px;margin:0;font-size:12px;color:var(--sub);align-items:center}
+.keys dd{margin:0}
+kbd{font-family:inherit;font-size:11px;padding:2px 6px;border:1px solid var(--line-strong);border-bottom-width:2px;border-radius:5px;background:var(--panel-2);color:var(--text);white-space:nowrap}
+
+#intro{position:fixed;inset:0;z-index:60;background:rgba(4,9,18,.72);display:flex;align-items:center;justify-content:center;padding:20px}
+.intro-card{background:var(--panel);border:1px solid var(--line-strong);border-radius:14px;max-width:520px;width:100%;padding:26px;box-shadow:0 24px 60px rgba(0,0,0,.5);max-height:100%;overflow:auto}
 .intro-card h2{margin:0 0 6px;font-size:20px}
 .intro-card > p{margin:0 0 18px;color:var(--sub);line-height:1.6}
 .steps{list-style:none;margin:0 0 18px;padding:0;display:flex;flex-direction:column;gap:12px}
@@ -171,6 +197,7 @@ td.f{color:var(--c-fav);width:14px}
 .steps .no{flex:0 0 26px;height:26px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-weight:700;display:flex;align-items:center;justify-content:center;font-size:13px}
 .steps b{display:block;margin-bottom:2px}
 .steps span{color:var(--sub);font-size:13px;line-height:1.55}
+.ov .steps{margin:0}
 .intro-foot{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .float-tooltip-kap .tip{max-width:320px;font-family:var(--font);font-size:12px;line-height:1.5}
 .tip .ta{color:#C9D6E8;margin-top:3px}
@@ -178,19 +205,66 @@ td.f{color:var(--c-fav);width:14px}
 .tip .tx{color:#B9C7DA;margin-top:4px}
 .tip .th{color:#7F95B2;margin-top:5px;font-size:11px}
 
-@media (max-width:1100px){ .hb .tx{display:none} }
-@media (max-width:900px){
-  main{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) 44vh}
-  aside{border-left:0;border-top:1px solid var(--line)}
-  #ctrl{width:220px}
-  #crumbs{left:12px;top:auto;bottom:100px}
-  #hint{display:none}
+@media (max-width:1280px){ #hint{display:none} }
+@media (max-width:1100px){
+  :root{--ctrl-w:220px}
+  .hb .tx{display:none}
   .brand span{display:none}
-  header{gap:8px;padding:0 10px}
-  .brand b{font-size:13px}
-  #bl{max-width:60%}
 }
-@media (max-width:600px){ .brand{display:none} #btnImport,#btnShot{display:none} }
+
+/* ===================== 모바일: 검색 + 그물 + 아래 시트 ===================== */
+@media (max-width:760px){
+  header{gap:6px;padding:0 8px}
+  .brand{display:none}
+  .searchbar{gap:6px}
+  .searchbar input[type=search]{font-size:16px;padding:6px 9px}
+  .searchbar > button{padding:7px 10px}
+  #btnMenu{display:inline-block}
+  .hdr-right{display:none;position:absolute;top:calc(100% + 6px);right:8px;flex-direction:column;align-items:stretch;gap:2px;min-width:200px;padding:6px;background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--radius);box-shadow:0 14px 40px rgba(0,0,0,.5)}
+  .hdr-right.open{display:flex}
+  .hdr-right .hb{display:block;text-align:left;background:transparent;border-color:transparent;padding:11px 12px;font-size:14px}
+  .hdr-right .hb:hover:not(:disabled){background:var(--panel-2);border-color:transparent}
+  .hdr-right .hb .tx,.hdr-right .mtx{display:inline}
+  .hdr-right .mo{display:block}
+  #btnPanel{display:none!important}
+
+  main,main.aside-off{grid-template-columns:minmax(0,1fr)}
+  main.aside-off aside{display:flex}
+  aside{position:absolute;left:0;right:0;bottom:0;height:var(--peek);z-index:25;border-left:0;border-top:1px solid var(--line-strong);border-radius:16px 16px 0 0;box-shadow:0 -14px 36px rgba(0,0,0,.45);transition:height .24s ease}
+  aside[data-sheet=half]{height:45%}
+  aside[data-sheet=full]{height:calc(100% - 6px)}
+  aside.dragging{transition:none}
+  #asideResizer{display:none}
+  #sheetHandle{display:flex;flex-direction:column;align-items:stretch;gap:7px;width:100%;flex-shrink:0;height:var(--peek);padding:8px 16px 10px;background:transparent;border:0;border-radius:16px 16px 0 0;touch-action:none;text-align:left;white-space:normal}
+  #sheetHandle:hover{border-color:transparent}
+  .grip{align-self:center;width:40px;height:4px;border-radius:2px;background:var(--line-strong)}
+  .sheet-row{display:flex;align-items:center;gap:10px}
+  .sum{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+  .chev{color:var(--muted);transition:transform .2s;flex-shrink:0}
+  aside:not([data-sheet=peek]) .chev{transform:rotate(180deg)}
+  .aside-scroll{padding:12px 14px calc(14px + env(safe-area-inset-bottom))}
+
+  #ctrl{top:8px;left:auto;right:8px;width:auto;max-height:calc(100% - var(--peek) - 64px)}
+  #ctrl[open]{width:min(260px,calc(100vw - 16px))}
+  #ctrl summary{padding:8px 11px}
+  .ctrl-legend{display:flex}
+  #crumbs{top:8px;left:8px;right:118px;flex-wrap:nowrap;overflow-x:auto;padding:5px 7px;min-height:0;scrollbar-width:none}
+  #stage:has(#ctrl:not([open])) #crumbs{left:8px}
+  #crumbs::-webkit-scrollbar{display:none}
+  #crumbs button{max-width:150px;flex-shrink:0}
+  #crumbs .sep{flex-shrink:0}
+  #bl{display:none}
+  #statusbar{left:8px;right:8px;bottom:calc(var(--peek) + 8px);max-width:none;justify-content:flex-start;flex-wrap:nowrap;padding:6px 10px;gap:8px;font-size:11px}
+  #status{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #count{flex-shrink:0}
+  #budget{display:none}
+  #toast{bottom:calc(var(--peek) + 50px);width:max-content;max-width:calc(100% - 24px)}
+  #empty{padding:20px 16px calc(var(--peek) + 56px)}
+  #empty h2{font-size:18px}
+  #empty p{font-size:13px}
+  .intro-card{padding:20px}
+}
+@media (prefers-reduced-motion: reduce){ aside,.chev{transition:none!important} }
 </style>
 </head>
 <body>
@@ -199,7 +273,7 @@ td.f{color:var(--c-fav);width:14px}
     <div class="brand"><b>Paper Constellation</b><span>논문 별자리 탐색기 · OpenAlex</span></div>
     <form class="searchbar" id="searchForm" autocomplete="off">
       <label for="q" class="sr">논문 검색</label>
-      <input type="search" id="q" maxlength="300" list="recentList" placeholder="키워드, DOI(10.xxxx/...), OpenAlex ID(W...)">
+      <input type="search" id="q" maxlength="300" list="recentList" placeholder="키워드, DOI, OpenAlex ID(W...)" enterkeyhint="search">
       <datalist id="recentList"></datalist>
       <button type="button" id="btnOpts" aria-expanded="false" aria-controls="optsPanel">옵션</button>
       <button type="submit" class="primary">검색</button>
@@ -216,18 +290,21 @@ td.f{color:var(--c-fav);width:14px}
         <div class="row" style="justify-content:space-between"><span class="note">키워드 검색에만 적용됩니다.</span><button type="button" class="sm" id="oReset">옵션 초기화</button></div>
       </div>
     </form>
-    <div class="hdr-right">
+    <div class="hdr-right" id="hdrMenu">
       <button type="button" class="hb" id="btnUndo" title="되돌리기 (Ctrl+Z)" disabled>↶<span class="tx"> 되돌리기</span></button>
       <button type="button" class="hb" id="btnShot" title="현재 화면을 PNG 이미지로 저장">캡처</button>
       <button type="button" class="hb" id="btnExport" title="별자리를 파일로 저장">저장</button>
       <button type="button" class="hb" id="btnImport" title="저장한 별자리 파일 불러오기">불러오기</button>
       <input type="file" id="fileImport" accept="application/json,.json" hidden>
       <button type="button" class="hb" id="btnReset" title="모두 지우고 새로 시작">초기화</button>
-      <button type="button" class="hb" id="btnHelp" title="사용 방법" aria-label="사용 방법">?</button>
+      <button type="button" class="hb mo" id="btnKeyM">API 키 설정</button>
+      <button type="button" class="hb" id="btnPanel" aria-pressed="true" aria-controls="aside" title="오른쪽 패널 접기/펴기">▤<span class="tx"> 패널</span></button>
+      <button type="button" class="hb" id="btnHelp" title="사용 방법">?<span class="mtx"> 사용 방법</span></button>
     </div>
+    <button type="button" id="btnMenu" aria-label="메뉴 열기" aria-expanded="false" aria-controls="hdrMenu">⋯</button>
   </header>
 
-  <main>
+  <main id="mainEl">
     <div id="stage">
       <div id="graph"></div>
 
@@ -245,6 +322,12 @@ td.f{color:var(--c-fav);width:14px}
       <details class="overlay" id="ctrl" open>
         <summary>보기 설정</summary>
         <div class="ctrl-body">
+          <div class="ctrl-legend" aria-hidden="true">
+            <span><span class="dot" style="background:var(--c-seed)"></span>시드</span>
+            <span><span class="dot" style="background:var(--c-ref)"></span>과거</span>
+            <span><span class="dot" style="background:var(--c-cite)"></span>후속</span>
+            <span><span class="dot" style="background:var(--c-fav)"></span>관심</span>
+          </div>
           <div class="lbl">배치 방식</div>
           <div class="seg" role="group" aria-label="배치 방식">
             <button type="button" data-layout="space" class="on">우주형</button>
@@ -274,15 +357,15 @@ td.f{color:var(--c-fav);width:14px}
 
       <div class="overlay" id="crumbs" aria-label="탐색 경로"></div>
 
-      <div id="bl">
-      <div class="overlay" id="hint">드래그: 회전 · 휠: 확대 · 우클릭 드래그: 이동 · 별 우클릭: 지우기</div>
-      <div class="overlay" id="legend">
-        <span><span class="dot" style="background:var(--c-seed)"></span>시드</span>
-        <span><span class="dot" style="background:var(--c-ref)"></span>참고한 과거 논문</span>
-        <span><span class="dot" style="background:var(--c-cite)"></span>인용한 후속 논문</span>
-        <span><span class="dot" style="background:var(--c-fav)"></span>★ 관심</span>
-        <span id="pillarHint" hidden>위 = 최신 · 아래 = 과거</span>
-      </div>
+      <div class="overlay" id="bl">
+        <div id="legend">
+          <span><span class="dot" style="background:var(--c-seed)"></span>시드</span>
+          <span><span class="dot" style="background:var(--c-ref)"></span>참고한 과거 논문</span>
+          <span><span class="dot" style="background:var(--c-cite)"></span>인용한 후속 논문</span>
+          <span><span class="dot" style="background:var(--c-fav)"></span>★ 관심</span>
+          <span id="pillarHint" hidden>위 = 최신 · 아래 = 과거</span>
+        </div>
+        <span id="hint">드래그: 회전 · 휠: 확대 · 우클릭 드래그: 이동 · 별 우클릭: 지우기</span>
       </div>
 
       <div class="overlay" id="toast" role="status" aria-live="polite" hidden>
@@ -298,7 +381,12 @@ td.f{color:var(--c-fav);width:14px}
       </div>
     </div>
 
-    <aside>
+    <aside id="aside" data-sheet="peek" aria-label="정보 패널">
+      <div id="asideResizer" role="separator" aria-orientation="vertical" aria-label="패널 너비 조절" aria-valuemin="300" aria-valuemax="720" aria-valuenow="380" tabindex="0" title="드래그: 너비 조절 · 더블클릭: 기본 너비"></div>
+      <button type="button" id="sheetHandle" aria-expanded="false" aria-controls="asideScroll">
+        <span class="grip" aria-hidden="true"></span>
+        <span class="sheet-row"><span class="sum" id="sheetSum">위에서 논문을 검색해 시작하세요</span><span class="chev" aria-hidden="true">▴</span></span>
+      </button>
       <div class="tabs" role="tablist" aria-label="정보 패널">
         <button type="button" role="tab" id="tab-detail" data-tab="detail" aria-selected="true" aria-controls="pan-detail">상세</button>
         <button type="button" role="tab" id="tab-list" data-tab="list" aria-selected="false" aria-controls="pan-list">목록<span class="cnt" id="cntList">0</span></button>
@@ -323,7 +411,41 @@ td.f{color:var(--c-fav);width:14px}
         </section>
 
         <div role="tabpanel" id="pan-detail" aria-labelledby="tab-detail">
-          <p class="empty-msg" id="detailEmpty">별을 클릭하거나 검색 결과에서 논문을 고르면 여기에 자세한 정보가 나옵니다.</p>
+          <section id="overview" class="ov">
+            <div class="ov-card" id="ovStart">
+              <h3>시작하기</h3>
+              <ol class="steps">
+                <li><span class="no">1</span><div><b>검색</b><span>키워드나 DOI를 넣으세요. 영어 키워드가 결과가 훨씬 많습니다.</span></div></li>
+                <li><span class="no">2</span><div><b>시드 선택</b><span>결과에서 출발점 논문을 고르면 과거·후속 논문이 펼쳐집니다.</span></div></li>
+                <li><span class="no">3</span><div><b>타고 가기</b><span>별을 클릭해 계속 펼치고, 읽을 논문은 ☆로 모아두세요.</span></div></li>
+              </ol>
+            </div>
+            <div class="ov-card" id="ovGraph" hidden>
+              <h3>현재 별자리</h3>
+              <div class="ov-stats">
+                <div class="stat"><span>논문</span><b id="ovN">0</b></div>
+                <div class="stat"><span>연결선</span><b id="ovL">0</b></div>
+                <div class="stat"><span>시드</span><b id="ovS">0</b></div>
+                <div class="stat"><span>관심</span><b id="ovF">0</b></div>
+              </div>
+              <h3>피인용 상위 논문</h3>
+              <ul class="plain" id="ovTop"></ul>
+            </div>
+            <div class="ov-card" id="ovRecentWrap" hidden>
+              <h3>최근 검색</h3>
+              <div class="ovchips" id="ovRecent"></div>
+            </div>
+            <div class="ov-card">
+              <h3>단축키</h3>
+              <dl class="keys">
+                <dt><kbd>/</kbd></dt><dd>검색창으로 이동</dd>
+                <dt><kbd>Ctrl</kbd>+<kbd>Z</kbd></dt><dd>되돌리기</dd>
+                <dt><kbd>Alt</kbd>+<kbd>←</kbd></dt><dd>이전 논문으로</dd>
+                <dt><kbd>우클릭</kbd></dt><dd>별 지우기</dd>
+                <dt><kbd>Esc</kbd></dt><dd>창·메뉴 닫기</dd>
+              </dl>
+            </div>
+          </section>
           <section id="detail" hidden>
             <div class="d-top">
               <div class="d-role" id="dRole"></div>
@@ -405,7 +527,7 @@ td.f{color:var(--c-fav);width:14px}
             </select>
           </label>
           <div class="note" id="keyNote">키 없이도 쓸 수 있지만 하루 사용량이 작습니다. 무료 키를 넣으면 10배로 늘어납니다.</div>
-          <div class="note">‘이 PC에서 계속’은 개인 PC에서만 쓰세요. 공용 PC에서는 다른 사람이 키를 쓸 수 있습니다.</div>
+          <div class="note">‘이 PC에서 계속’은 개인 기기에서만 쓰세요. 공용 PC에서는 다른 사람이 키를 쓸 수 있습니다.</div>
         </div>
       </details>
     </aside>
@@ -418,8 +540,8 @@ td.f{color:var(--c-fav);width:14px}
     <p>논문 하나에서 출발해 인용 관계를 따라가며 관련 연구를 한눈에 봅니다.</p>
     <ol class="steps">
       <li><span class="no">1</span><div><b>검색</b><span>위 검색창에 키워드나 DOI를 넣으세요. 영어 키워드가 결과가 훨씬 많습니다.</span></div></li>
-      <li><span class="no">2</span><div><b>시드 선택</b><span>오른쪽 결과에서 출발점이 될 논문을 고르면 과거·후속 논문이 펼쳐집니다.</span></div></li>
-      <li><span class="no">3</span><div><b>타고 가기</b><span>별을 클릭해 계속 펼치세요. 읽을 논문은 ☆로 모아두고, 실수하면 Ctrl+Z로 되돌립니다.</span></div></li>
+      <li><span class="no">2</span><div><b>시드 선택</b><span>결과 목록(PC는 오른쪽, 모바일은 아래 패널)에서 출발점 논문을 고르면 과거·후속 논문이 펼쳐집니다.</span></div></li>
+      <li><span class="no">3</span><div><b>타고 가기</b><span>별을 클릭해 계속 펼치세요. 읽을 논문은 ☆로 모아두고, 실수하면 되돌리기로 돌아갑니다.</span></div></li>
     </ol>
     <div class="intro-foot">
       <label class="row"><input type="checkbox" id="introNever" checked> 다음부터 보지 않기</label>
@@ -441,6 +563,8 @@ td.f{color:var(--c-fav);width:14px}
   const RECENT_MAX = 8;
   const REFIDS_MAX = 400;
   const YEAR_SCALE = 12;
+  const ASIDE_MIN = 300, ASIDE_MAX = 720, ASIDE_DEF = 380;
+  const PEEK = 58;
   const ID_RE = /^W\d{1,12}$/;
   const KEY_RE = /^[\x21-\x7E]{8,200}$/;
   const LS = { save:'pc_autosave_v2', recent:'pc_recent', intro:'pc_intro_done', key:'oa_key', prefs:'pc_prefs' };
@@ -463,12 +587,14 @@ td.f{color:var(--c-fav);width:14px}
     filter: { text: '', yMin: null, yMax: null },
     apiKey: '', authMode: 'header', baseYear: 2000, minYear: 2000,
     hlNodes: new Set(), hlLinks: new Set(),
-    tab: 'detail', addMode: 'new', scope: 'fav', listSort: { key: 'cited', dir: -1 }
+    tab: 'detail', addMode: 'new', scope: 'fav', listSort: { key: 'cited', dir: -1 },
+    asideW: ASIDE_DEF, asideOpen: true
   };
   const cache = new Map();
   const inflight = new Map();
   const history = [];
   let searchCtrl = null, busyCount = 0, lastResults = [], lastQuery = '';
+  let recentCache = [], ovRecentSig = null;
   const timers = { save: 0, filter: 0, toast: 0, key: 0 };
   let styleRaf = 0, sideRaf = 0, sizeDirty = false;
 
@@ -486,7 +612,7 @@ td.f{color:var(--c-fav);width:14px}
   function lsGet(k, store){ try { return (store || localStorage).getItem(k); } catch { return null; } }
   function lsSet(k, v, store){ try { (store || localStorage).setItem(k, v); return true; } catch { return false; } }
   function lsDel(k, store){ try { (store || localStorage).removeItem(k); } catch {} }
-  function setStatus(msg, isErr){ const s = $('status'); s.textContent = msg; s.classList.toggle('err', !!isErr); }
+  function setStatus(msg, isErr){ const s = $('status'); s.textContent = msg; s.title = msg; s.classList.toggle('err', !!isErr); }
   function setBusy(on){ busyCount = Math.max(0, busyCount + (on ? 1 : -1)); $('statusbar').classList.toggle('busy', busyCount > 0); }
   function updateCount(){ $('count').textContent = `노드 ${state.nodes.size} / ${MAX_NODES}`; }
   function fmtBudget(usd){
@@ -507,6 +633,123 @@ td.f{color:var(--c-fav);width:14px}
   }
   function hideToast(){ clearTimeout(timers.toast); $('toast').hidden = true; toastAction = null; }
   $('toastAct').addEventListener('click', () => { const f = toastAction; hideToast(); if (f) f(); });
+
+  /* ===================== 화면 배치 (PC 패널 · 모바일 시트 · 메뉴) ===================== */
+  const mqMobile = window.matchMedia ? window.matchMedia('(max-width: 760px)') : null;
+  const isMobile = () => !!(mqMobile && mqMobile.matches);
+  const asideEl = $('aside'), mainEl = $('mainEl'), sheetHandle = $('sheetHandle'), menuEl = $('hdrMenu');
+  let sheet = 'peek', sheetDrag = null;
+
+  /* --- PC: 패널 너비 / 접기 --- */
+  function clampAside(w){
+    const mw = mainEl.clientWidth || window.innerWidth || 1200;
+    const max = Math.max(ASIDE_MIN, Math.min(ASIDE_MAX, Math.floor(mw * 0.6)));
+    return Math.round(Math.max(ASIDE_MIN, Math.min(max, Number.isFinite(w) ? w : ASIDE_DEF)));
+  }
+  function setAsideW(w, save){
+    state.asideW = clampAside(w);
+    document.documentElement.style.setProperty('--aside-w', state.asideW + 'px');
+    $('asideResizer').setAttribute('aria-valuenow', String(state.asideW));
+    if (save) savePrefs();
+  }
+  function setAsideOpen(open, silent){
+    state.asideOpen = !!open;
+    mainEl.classList.toggle('aside-off', !state.asideOpen);
+    $('btnPanel').setAttribute('aria-pressed', String(state.asideOpen));
+    if (!silent) savePrefs();
+  }
+  const rz = $('asideResizer');
+  let rzDrag = null, rzRaf = 0, rzX = 0;
+  rz.addEventListener('pointerdown', e => {
+    if (isMobile() || e.button !== 0) return;
+    rzDrag = { id: e.pointerId };
+    try { rz.setPointerCapture(e.pointerId); } catch {}
+    document.body.classList.add('resizing');
+    e.preventDefault();
+  });
+  rz.addEventListener('pointermove', e => {
+    if (!rzDrag || e.pointerId !== rzDrag.id) return;
+    rzX = e.clientX;
+    if (!rzRaf) rzRaf = requestAnimationFrame(() => { rzRaf = 0; setAsideW(mainEl.getBoundingClientRect().right - rzX, false); });
+  });
+  function rzEnd(e){
+    if (!rzDrag || e.pointerId !== rzDrag.id) return;
+    rzDrag = null;
+    try { rz.releasePointerCapture(e.pointerId); } catch {}
+    document.body.classList.remove('resizing');
+    savePrefs();
+  }
+  rz.addEventListener('pointerup', rzEnd);
+  rz.addEventListener('pointercancel', rzEnd);
+  rz.addEventListener('dblclick', () => setAsideW(ASIDE_DEF, true));
+  rz.addEventListener('keydown', e => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key === 'ArrowLeft') { e.preventDefault(); setAsideW(state.asideW + 20, true); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); setAsideW(state.asideW - 20, true); }
+  });
+  $('btnPanel').addEventListener('click', () => setAsideOpen(!state.asideOpen));
+
+  /* --- 모바일: 아래 시트 --- */
+  function setSheet(s){
+    sheet = ['peek', 'half', 'full'].includes(s) ? s : 'peek';
+    asideEl.dataset.sheet = sheet;
+    asideEl.style.removeProperty('height');
+    sheetHandle.setAttribute('aria-expanded', String(sheet !== 'peek'));
+  }
+  sheetHandle.addEventListener('pointerdown', e => {
+    if (!isMobile() || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    sheetDrag = { id: e.pointerId, y: e.clientY, h: asideEl.getBoundingClientRect().height, moved: false };
+    try { sheetHandle.setPointerCapture(e.pointerId); } catch {}
+  });
+  sheetHandle.addEventListener('pointermove', e => {
+    if (!sheetDrag || e.pointerId !== sheetDrag.id) return;
+    const dy = sheetDrag.y - e.clientY;
+    if (!sheetDrag.moved && Math.abs(dy) < 6) return;
+    if (!sheetDrag.moved) { sheetDrag.moved = true; asideEl.classList.add('dragging'); }
+    const max = mainEl.clientHeight - 6;
+    asideEl.style.height = Math.round(Math.max(PEEK, Math.min(max, sheetDrag.h + dy))) + 'px';
+  });
+  function endSheetDrag(e){
+    if (!sheetDrag || e.pointerId !== sheetDrag.id) return;
+    const d = sheetDrag; sheetDrag = null;
+    try { sheetHandle.releasePointerCapture(e.pointerId); } catch {}
+    asideEl.classList.remove('dragging');
+    if (!d.moved) { if (e.type === 'pointerup') setSheet(sheet === 'peek' ? 'half' : 'peek'); return; }
+    const r = asideEl.getBoundingClientRect().height / Math.max(1, mainEl.clientHeight);
+    setSheet(r < 0.25 ? 'peek' : r < 0.72 ? 'half' : 'full');
+  }
+  sheetHandle.addEventListener('pointerup', endSheetDrag);
+  sheetHandle.addEventListener('pointercancel', endSheetDrag);
+  sheetHandle.addEventListener('click', e => { if (e.detail === 0 && isMobile()) setSheet(sheet === 'peek' ? 'half' : 'peek'); });
+  function updateSheetSum(){
+    let t;
+    if (state.selected) t = state.selected.title;
+    else if (!$('results').hidden) t = `검색 결과 ${lastResults.length}건 · 눌러서 고르기`;
+    else if (state.nodes.size) t = `별자리 논문 ${state.nodes.size}편 · 눌러서 보기`;
+    else t = '위에서 논문을 검색해 시작하세요';
+    const s = $('sheetSum');
+    if (s.textContent !== t) s.textContent = t;
+  }
+
+  /* --- 모바일: 상단 메뉴 --- */
+  function toggleMenu(force){
+    const open = typeof force === 'boolean' ? force : !menuEl.classList.contains('open');
+    menuEl.classList.toggle('open', open);
+    $('btnMenu').setAttribute('aria-expanded', String(open));
+  }
+  $('btnMenu').addEventListener('click', () => toggleMenu());
+  menuEl.addEventListener('click', e => { if (menuEl.classList.contains('open') && e.target.closest('button')) toggleMenu(false); });
+  $('btnKeyM').addEventListener('click', () => {
+    setSheet('full');
+    $('keyBox').open = true;
+    requestAnimationFrame(() => $('apiKey').focus());
+  });
+
+  function onMq(){
+    if (isMobile()) { $('ctrl').open = false; setSheet('peek'); }
+    else { asideEl.style.removeProperty('height'); toggleMenu(false); setAsideW(state.asideW, false); }
+  }
+  if (mqMobile) { if (mqMobile.addEventListener) mqMobile.addEventListener('change', onMq); else if (mqMobile.addListener) mqMobile.addListener(onMq); }
 
   /* ===================== API (캐시 + 중복 방지 + 429 재시도 + 헤더 인증) ===================== */
   function buildUrl(path, params){
@@ -644,7 +887,6 @@ td.f{color:var(--c-fav);width:14px}
     return true;
   }
   function decIn(id){ const v = (state.inDeg.get(id) || 0) - 1; if (v > 0) state.inDeg.set(id, v); else state.inDeg.delete(id); }
-  /* 노드 등록 + 이미 있는 논문들과의 인용 관계를 자동으로 연결 */
   function registerNode(n, autoLink){
     state.nodes.set(n.id, n);
     n._q = null;
@@ -971,9 +1213,15 @@ td.f{color:var(--c-fav);width:14px}
     if (state.path.length < 2) return;
     selectNode(state.nodes.get(state.path[state.path.length - 2]), false);
   }
+  /* 패널 안에서만 스크롤 (scrollIntoView는 바깥 레이아웃까지 밀어 모바일 화면을 깨뜨림) */
+  function scrollToDetail(){
+    const sc = $('asideScroll'), p = $('pan-detail');
+    const d = p.getBoundingClientRect().top - sc.getBoundingClientRect().top - 4;
+    if (Math.abs(d) > 1) sc.scrollTo({ top: Math.max(0, sc.scrollTop + d), behavior: reduceMotion ? 'auto' : 'smooth' });
+  }
 
   /* ===================== 패널 렌더링 (textContent만 사용) ===================== */
-  function showDetail(on){ $('detail').hidden = !on; $('detailEmpty').hidden = on; }
+  function showDetail(on){ $('detail').hidden = !on; $('overview').hidden = on; if (!on) scheduleSide(); }
   function expandLabel(n, d){
     const name = d === 'ref' ? '참고문헌' : '피인용';
     const t = total(n, d);
@@ -1041,6 +1289,7 @@ td.f{color:var(--c-fav);width:14px}
       if (state.selected && state.selected.id === id) b.className = 'cur';
       box.appendChild(b);
     });
+    if (isMobile()) box.scrollLeft = box.scrollWidth;
   }
   $('crumbs').addEventListener('click', e => {
     const b = e.target.closest('button');
@@ -1069,9 +1318,57 @@ td.f{color:var(--c-fav);width:14px}
       else if (state.tab === 'fav') renderFav(favs);
       else if (state.tab === 'core') renderCore();
       else if (state.selected) $('dLinks').textContent = degree(state.selected.id).toLocaleString();
+      else renderOverview(favs.length);
       updateFilterCount();
+      updateSheetSum();
     });
   }
+
+  /* --- 개요 (선택 전 패널을 빈 공간 대신 요약 정보로 채움) --- */
+  function renderOverview(favCount){
+    const has = state.nodes.size > 0;
+    $('ovStart').hidden = has;
+    $('ovGraph').hidden = !has;
+    if (has) {
+      let seeds = 0;
+      const top = [];
+      for (const n of state.nodes.values()) {
+        if (n.role === 'seed') seeds++;
+        if (top.length < 6) { top.push(n); top.sort((a, b) => b.cited - a.cited); }
+        else if (n.cited > top[5].cited) { top[5] = n; top.sort((a, b) => b.cited - a.cited); }
+      }
+      $('ovN').textContent = state.nodes.size.toLocaleString();
+      $('ovL').textContent = state.links.size.toLocaleString();
+      $('ovS').textContent = String(seeds);
+      $('ovF').textContent = String(favCount);
+      const frag = document.createDocumentFragment();
+      for (const n of top) {
+        const li = document.createElement('li');
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'item'; b.dataset.id = n.id;
+        const t = document.createElement('span'); t.className = 't'; t.textContent = (n.fav ? '★ ' : '') + n.title;
+        const m = document.createElement('span'); m.className = 'm';
+        m.textContent = [n.year ?? '연도 미상', '피인용 ' + n.cited.toLocaleString(), ROLE_LABEL[n.role] || ''].filter(Boolean).join(' · ');
+        b.append(t, m); li.appendChild(b); frag.appendChild(li);
+      }
+      $('ovTop').replaceChildren(frag);
+    }
+    const sig = recentCache.join('\u0001');
+    if (sig !== ovRecentSig) {
+      ovRecentSig = sig;
+      const frag = document.createDocumentFragment();
+      for (const q of recentCache) {
+        const b = document.createElement('button'); b.type = 'button'; b.dataset.q = q; b.textContent = q; b.title = q;
+        frag.appendChild(b);
+      }
+      $('ovRecent').replaceChildren(frag);
+      $('ovRecentWrap').hidden = recentCache.length === 0;
+    }
+  }
+  $('ovTop').addEventListener('click', e => { const b = e.target.closest('[data-id]'); if (b) selectNode(state.nodes.get(b.dataset.id), false); });
+  $('ovRecent').addEventListener('click', e => {
+    const b = e.target.closest('button[data-q]');
+    if (b) { $('q').value = b.dataset.q; doSearch(b.dataset.q); }
+  });
 
   /* --- 목록 보기 --- */
   const LIST_MAX = 300;
@@ -1146,7 +1443,7 @@ td.f{color:var(--c-fav);width:14px}
     if (b) selectNode(state.nodes.get(b.dataset.id), false);
   });
 
-  /* --- 핵심 논문 (별자리 안에서 많이 인용되는 논문) --- */
+  /* --- 핵심 논문 --- */
   function renderCore(){
     const arr = [];
     for (const [id, c] of state.inDeg) if (c >= 2) { const n = state.nodes.get(id); if (n) arr.push([n, c]); }
@@ -1190,6 +1487,8 @@ td.f{color:var(--c-fav);width:14px}
     if (searchCtrl) searchCtrl.abort();
     searchCtrl = new AbortController();
     toggleOpts(false);
+    toggleMenu(false);
+    if (isMobile()) $('q').blur();
     setBusy(true); setStatus('검색 중…');
     try {
       const d = await api('/works', searchParams(q), { signal: searchCtrl.signal });
@@ -1206,6 +1505,7 @@ td.f{color:var(--c-fav);width:14px}
     const ul = $('resList');
     ul.replaceChildren();
     $('results').hidden = false;
+    if (isMobile()) setSheet('half'); else if (!state.asideOpen) setAsideOpen(true);
     $('addModeWrap').hidden = state.nodes.size === 0;
     $('resTitle').textContent = Number.isFinite(totalCount) && totalCount > lastResults.length ? `검색 결과 (전체 ${totalCount.toLocaleString()}건 중 ${lastResults.length}건)` : '검색 결과';
     const hint = $('resHint');
@@ -1213,6 +1513,8 @@ td.f{color:var(--c-fav);width:14px}
     if (hangul && lastResults.length < 5) { hint.textContent = '한글로 된 논문은 적습니다. 영어 키워드로 검색하면 결과가 훨씬 많습니다. (예: 배터리 → battery)'; hint.hidden = false; }
     else if (!lastResults.length && optsActive()) { hint.textContent = '검색 옵션(연도·오픈액세스)이 걸려 있습니다. 옵션을 풀고 다시 검색해 보세요.'; hint.hidden = false; }
     else hint.hidden = true;
+    $('asideScroll').scrollTop = 0;
+    scheduleSide();
     if (!lastResults.length) {
       const li = document.createElement('li'); li.className = 'note'; li.textContent = '검색 결과가 없습니다. 다른 키워드로 시도해 보세요.';
       ul.appendChild(li); setStatus('검색 결과가 없습니다.'); return;
@@ -1231,7 +1533,6 @@ td.f{color:var(--c-fav);width:14px}
       b.append(t, m); li.appendChild(b); frag.appendChild(li);
     });
     ul.appendChild(frag);
-    $('asideScroll').scrollTop = 0;
     setStatus(`검색 결과 ${lastResults.length}건 · 시드로 쓸 논문을 고르세요.`);
   }
   $('resList').addEventListener('click', e => {
@@ -1241,12 +1542,16 @@ td.f{color:var(--c-fav);width:14px}
     if (!w) return;
     if (state.nodes.size && state.addMode === 'add') addSeed(w); else startFrom(w);
   });
-  $('resClose').addEventListener('click', () => { $('results').hidden = true; });
+  $('resClose').addEventListener('click', () => { $('results').hidden = true; scheduleSide(); });
   document.querySelector('#addModeWrap .seg').addEventListener('click', e => {
     const b = e.target.closest('[data-mode]'); if (!b) return;
     state.addMode = b.dataset.mode; segOn('#addModeWrap [data-mode]', 'mode', state.addMode);
   });
 
+  function afterSeedPicked(){
+    if (isMobile()) setSheet('peek');
+    if (state.tab === 'detail') requestAnimationFrame(scrollToDetail);
+  }
   function startFrom(w){
     const n = toNode(w, 'seed');
     if (!n) { setStatus('이 논문은 사용할 수 없습니다.', true); return; }
@@ -1258,13 +1563,13 @@ td.f{color:var(--c-fav);width:14px}
     pushGraph();
     selectNode(n, false);
     $('addModeWrap').hidden = false;
-    if (state.tab === 'detail') $('pan-detail').scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' });
+    afterSeedPicked();
     expand(n, state.dir, { noHistory: true });
   }
   function addSeed(w){
     const id = shortId(w && w.id);
     const exist = id && state.nodes.get(id);
-    if (exist) { selectNode(exist, false); toast('이미 별자리에 있는 논문이라 그 별로 이동했습니다.'); return; }
+    if (exist) { selectNode(exist, false); if (isMobile()) setSheet('peek'); toast('이미 별자리에 있는 논문이라 그 별로 이동했습니다.'); return; }
     if (state.nodes.size >= MAX_NODES) { setStatus(`노드 상한(${MAX_NODES})입니다. 일부 가지를 지운 뒤 추가해 주세요.`, true); return; }
     const n = toNode(w, 'seed');
     if (!n) return;
@@ -1273,7 +1578,7 @@ td.f{color:var(--c-fav);width:14px}
     const linked = registerNode(n, true);
     pushGraph();
     selectNode(n, false);
-    if (state.tab === 'detail') $('pan-detail').scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' });
+    afterSeedPicked();
     toast(linked ? `시드를 추가했습니다. 기존 별자리와 ${linked}개 선으로 이어졌습니다.` : '시드를 추가했습니다.');
     expand(n, state.dir, { noHistory: true });
   }
@@ -1286,12 +1591,12 @@ td.f{color:var(--c-fav);width:14px}
     $('btnOpts').setAttribute('aria-expanded', String(open));
   }
   function markOpts(){ $('btnOpts').textContent = optsActive() ? '옵션 ●' : '옵션'; }
-  $('btnOpts').addEventListener('click', () => toggleOpts());
+  $('btnOpts').addEventListener('click', () => { toggleMenu(false); toggleOpts(); });
   ['oFrom', 'oTo', 'oOA', 'oSort'].forEach(id => $(id).addEventListener('change', markOpts));
   $('oReset').addEventListener('click', () => { $('oFrom').value = ''; $('oTo').value = ''; $('oOA').checked = false; $('oSort').value = ''; markOpts(); });
   document.addEventListener('click', e => {
-    if ($('optsPanel').hidden) return;
-    if (!e.target.closest('#optsPanel') && !e.target.closest('#btnOpts')) toggleOpts(false);
+    if (!$('optsPanel').hidden && !e.target.closest('#optsPanel') && !e.target.closest('#btnOpts')) toggleOpts(false);
+    if (menuEl.classList.contains('open') && !e.target.closest('#hdrMenu') && !e.target.closest('#btnMenu')) toggleMenu(false);
   });
   function loadRecent(){
     let arr = [];
@@ -1299,10 +1604,11 @@ td.f{color:var(--c-fav);width:14px}
     return arr;
   }
   function renderRecent(){
-    const dl = $('recentList');
+    recentCache = loadRecent();
     const frag = document.createDocumentFragment();
-    for (const q of loadRecent()) { const o = document.createElement('option'); o.value = q; frag.appendChild(o); }
-    dl.replaceChildren(frag);
+    for (const q of recentCache) { const o = document.createElement('option'); o.value = q; frag.appendChild(o); }
+    $('recentList').replaceChildren(frag);
+    scheduleSide();
   }
   function addRecent(q){
     const arr = loadRecent().filter(x => x.toLowerCase() !== q.toLowerCase());
@@ -1408,7 +1714,7 @@ td.f{color:var(--c-fav);width:14px}
       n.title, n.authors.join('; ') + (n.moreAuthors ? ' 외' : ''), n.year ?? '', n.venue, n.cited, n.refs, degree(n.id),
       ROLE_LABEL[n.role] || '', n.fav ? '★' : '', doiOnly(n.doi), 'https://openalex.org/' + n.id, n.pdf || n.oaUrl || ''
     ].map(csvCell).join(','));
-    download(new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }), `papers-${stamp()}.csv`);
+    download(new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }), `papers-${stamp()}.csv`);
     toast(`논문 ${list.length}편을 엑셀용 CSV로 저장했습니다.`);
   }
   function exportBib(){
@@ -1524,11 +1830,11 @@ td.f{color:var(--c-fav);width:14px}
     }
   }
   $('apiKey').addEventListener('input', applyKey);
-  $('keyStore').addEventListener('change', () => { saveKey(); savePrefs(); toast(keyStore() === 'local' ? '이 PC에 키를 기억합니다. 공용 PC라면 ‘기억 안 함’으로 바꾸세요.' : '키 기억 방식을 바꿨습니다.'); });
+  $('keyStore').addEventListener('change', () => { saveKey(); savePrefs(); toast(keyStore() === 'local' ? '이 기기에 키를 기억합니다. 공용 PC라면 ‘기억 안 함’으로 바꾸세요.' : '키 기억 방식을 바꿨습니다.'); });
 
   /* ===================== 설정 기억 ===================== */
   function savePrefs(){
-    lsSet(LS.prefs, JSON.stringify({ layout: state.layout, dir: state.dir, perExpand: state.perExpand, autoExpand: state.autoExpand, sizeBy: state.sizeBy, keyStore: keyStore() }));
+    lsSet(LS.prefs, JSON.stringify({ layout: state.layout, dir: state.dir, perExpand: state.perExpand, autoExpand: state.autoExpand, sizeBy: state.sizeBy, keyStore: keyStore(), asideW: state.asideW, asideOpen: state.asideOpen }));
   }
   function loadPrefs(){
     let p = null;
@@ -1540,6 +1846,8 @@ td.f{color:var(--c-fav);width:14px}
     if (['cited', 'links'].includes(p.sizeBy)) state.sizeBy = p.sizeBy;
     if (p.layout === 'pillar') state.layout = 'pillar';
     if (['none', 'session', 'local'].includes(p.keyStore)) $('keyStore').value = p.keyStore;
+    if (Number.isInteger(p.asideW) && p.asideW >= ASIDE_MIN && p.asideW <= ASIDE_MAX) state.asideW = p.asideW;
+    if (typeof p.asideOpen === 'boolean') state.asideOpen = p.asideOpen;
   }
   function applyPrefsToUI(){
     segOn('[data-dir]', 'dir', state.dir);
@@ -1548,6 +1856,8 @@ td.f{color:var(--c-fav);width:14px}
     $('pillarHint').hidden = state.layout !== 'pillar';
     $('perExpand').value = String(state.perExpand); $('perExpandOut').textContent = String(state.perExpand);
     $('autoExpand').checked = state.autoExpand;
+    setAsideW(state.asideW, false);
+    setAsideOpen(state.asideOpen, true);
   }
 
   /* ===================== 안내 화면 ===================== */
@@ -1556,7 +1866,8 @@ td.f{color:var(--c-fav);width:14px}
   function closeIntro(){
     $('intro').hidden = true;
     if ($('introNever').checked) lsSet(LS.intro, '1'); else lsDel(LS.intro);
-    if (introReturn && typeof introReturn.focus === 'function') introReturn.focus(); else $('q').focus();
+    if (introReturn && typeof introReturn.focus === 'function' && introReturn !== document.body) introReturn.focus();
+    else if (!isMobile()) $('q').focus();
   }
   $('introClose').addEventListener('click', closeIntro);
   $('intro').addEventListener('click', e => { if (e.target === $('intro')) closeIntro(); });
@@ -1603,7 +1914,9 @@ td.f{color:var(--c-fav);width:14px}
     const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || e.target instanceof HTMLTextAreaElement;
     if (e.key === 'Escape') {
       if (!$('intro').hidden) { closeIntro(); return; }
+      if (menuEl.classList.contains('open')) { toggleMenu(false); $('btnMenu').focus(); return; }
       if (!$('optsPanel').hidden) { toggleOpts(false); $('btnOpts').focus(); return; }
+      if (isMobile() && sheet !== 'peek') { setSheet('peek'); return; }
       hideToast(); return;
     }
     if (!$('intro').hidden) return;
@@ -1629,7 +1942,9 @@ td.f{color:var(--c-fav);width:14px}
     for (const k of Object.keys(timers)) clearTimeout(timers[k]);
     if (styleRaf) cancelAnimationFrame(styleRaf);
     if (sideRaf) cancelAnimationFrame(sideRaf);
+    if (rzRaf) cancelAnimationFrame(rzRaf);
     ro.disconnect();
+    if (mqMobile) { if (mqMobile.removeEventListener) mqMobile.removeEventListener('change', onMq); else if (mqMobile.removeListener) mqMobile.removeListener(onMq); }
     document.removeEventListener('visibilitychange', onVisibility);
     el.removeEventListener('contextmenu', preventCtx);
     if (searchCtrl) searchCtrl.abort();
@@ -1641,13 +1956,14 @@ td.f{color:var(--c-fav);width:14px}
   loadPrefs();
   applyPrefsToUI();
   renderRecent();
-  if (window.matchMedia && window.matchMedia('(max-width: 900px)').matches) $('ctrl').open = false;
+  if (isMobile()) { $('ctrl').open = false; setSheet('peek'); }
   {
     let ss = null; try { ss = sessionStorage; } catch {}
     const k = lsGet(LS.key) || (ss && lsGet(LS.key, ss));
     if (k && KEY_RE.test(k)) { $('apiKey').value = k; applyKey(); }
   }
   updateCount();
+  scheduleSide();
   let restored = false;
   try { const raw = lsGet(LS.save); if (raw) restored = loadData(JSON.parse(raw)) && state.nodes.size > 0; } catch { restored = false; }
   if (restored) {
@@ -1658,10 +1974,10 @@ td.f{color:var(--c-fav);width:14px}
   setStatus('3D 화면을 준비하는 중…');
   loadLib().then(ok => {
     if (!ok) { setStatus('3D 라이브러리를 불러오지 못했습니다. 검색·목록·내보내기는 그대로 쓸 수 있습니다.', true); return; }
-    if (!initGraph()) { setStatus('이 브라우저에서 WebGL(3D)을 쓸 수 없습니다. 목록 보기로 이용해 주세요.', true); setTab('list'); return; }
+    if (!initGraph()) { setStatus('이 브라우저에서 WebGL(3D)을 쓸 수 없습니다. 목록 보기로 이용해 주세요.', true); setTab('list'); if (isMobile()) setSheet('half'); return; }
     pushGraph();
     if (state.selected) { highlight(state.selected); setTimeout(() => flyTo(state.selected), 300); }
-    if ($('results').hidden) setStatus('준비됨 · 논문을 검색해 시작하세요 ( / 키로 검색창 이동 )');
+    if ($('results').hidden) setStatus(isMobile() ? '준비됨 · 위에서 논문을 검색하세요' : '준비됨 · 논문을 검색해 시작하세요 ( / 키로 검색창 이동 )');
   });
 })();
 </script>
